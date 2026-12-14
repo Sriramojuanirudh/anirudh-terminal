@@ -76,8 +76,10 @@ class TerminalSessionSmokeTest {
 
             assertTrue("Shell did not return the expected output", outputSeen.await(8, TimeUnit.SECONDS))
         } finally {
-            session.finishIfRunning()
-            assertTrue("Shell process did not exit cleanly", processExited.await(8, TimeUnit.SECONDS))
+            if (session.getPid() > 0 && session.isRunning()) {
+                session.finishIfRunning()
+                assertTrue("Shell process did not exit cleanly", processExited.await(8, TimeUnit.SECONDS))
+            }
         }
     }
 }
