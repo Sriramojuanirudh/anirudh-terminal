@@ -38,9 +38,8 @@ internal class PtySession private constructor(
     }
 
     fun interrupt() {
-        checkOpen()
-        val result = native.nativeSignal(masterFd, 2) // SIGINT
-        if (result != 0) throw IOException("PTY interrupt failed (errno ${-result})")
+        // ETX lets the PTY line discipline signal its current foreground process group.
+        write(byteArrayOf(3))
     }
 
     private fun checkOpen() {
