@@ -36,6 +36,7 @@ internal class TermuxTerminalViewModel(application: Application) : AndroidViewMo
 
     private val sessionClient = object : TerminalSessionClient {
         override fun onTextChanged(changedSession: TerminalSession) {
+            if (changedSession.getPid() > 0) status = "CONNECTED"
             terminalView?.onScreenUpdated()
         }
 
@@ -51,9 +52,9 @@ internal class TermuxTerminalViewModel(application: Application) : AndroidViewMo
             clipboard.setPrimaryClip(ClipData.newPlainText("Terminal", text))
         }
 
-        override fun onPasteTextFromClipboard(session: TerminalSession?) {
+        override fun onPasteTextFromClipboard(session: TerminalSession) {
             val clip = clipboard.primaryClip ?: return
-            if (clip.itemCount < 1 || session == null) return
+            if (clip.itemCount < 1) return
             val text = clip.getItemAt(0).coerceToText(application).toString()
             val bytes = text.toByteArray(StandardCharsets.UTF_8)
             session.write(bytes, 0, bytes.size)
@@ -67,10 +68,6 @@ internal class TermuxTerminalViewModel(application: Application) : AndroidViewMo
 
         override fun onTerminalCursorStateChange(state: Boolean) {
             terminalView?.setTerminalCursorBlinkerState(state, true)
-        }
-
-        override fun setTerminalShellPid(session: TerminalSession, pid: Int) {
-            status = if (pid > 0) "CONNECTED" else "EXITED"
         }
 
         override fun getTerminalCursorStyle(): Int? = null
@@ -103,8 +100,6 @@ internal class TermuxTerminalViewModel(application: Application) : AndroidViewMo
             Log.e(tag, e.message, e)
         }
 
-        override fun hasLogLevelDebug(): Boolean = false
-        override fun hasLogLevelVerbose(): Boolean = false
     }
 
     val session = TerminalSession(
@@ -146,6 +141,7 @@ internal class TermuxTerminalViewModel(application: Application) : AndroidViewMo
         override fun onCodePoint(codePoint: Int, ctrlDown: Boolean, session: TerminalSession): Boolean = false
 
         override fun onEmulatorSet() {
+            status = "CONNECTED"
             terminalView?.setTerminalCursorBlinkerRate(600)
             terminalView?.setTerminalCursorBlinkerState(true, true)
         }
