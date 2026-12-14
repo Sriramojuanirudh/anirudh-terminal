@@ -143,19 +143,36 @@ private fun TerminalHome() {
             StatusChip("SHELL", shellStatus)
         }
 
-        Surface(
-            color = Panel,
-            shape = RoundedCornerShape(16.dp),
-            modifier = Modifier.weight(1f).fillMaxWidth()
-        ) {
-            Text(
-                text = terminalText,
-                color = TextColor,
-                fontFamily = FontFamily.Monospace,
-                fontSize = 12.sp,
-                lineHeight = 18.sp,
-                modifier = Modifier.fillMaxSize().verticalScroll(scrollState).padding(14.dp)
-            )
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+            // Estimate terminal cells from the monospace font and available content area.
+            val terminalColumns = ((maxWidth - 28.dp) / 7.2.dp).toInt().coerceIn(20, 240)
+            val terminalRows = ((maxHeight - 28.dp) / 18.dp).toInt().coerceIn(5, 120)
+
+            LaunchedEffect(session, terminalRows, terminalColumns) {
+                val active = session ?: return@LaunchedEffect
+                runCatching {
+                    withContext(Dispatchers.IO) {
+                        active.resize(terminalRows, terminalColumns)
+                    }
+                }.onFailure {
+                    terminalText += "\\r\\n[Terminal resize failed: ${it.message}]\\r\\n"
+                }
+            }
+
+            Surface(
+                color = Panel,
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxSize()
+            ) {
+                Text(
+                    text = terminalText,
+                    color = TextColor,
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 12.sp,
+                    lineHeight = 18.sp,
+                    modifier = Modifier.fillMaxSize().verticalScroll(scrollState).padding(14.dp)
+                )
+            }
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
