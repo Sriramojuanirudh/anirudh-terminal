@@ -24,6 +24,13 @@ Use Termux's separately licensed `terminal-view` and `terminal-emulator` modules
 - Include third-party attribution and the Apache-2.0 license in this repository.
 - Keep application-specific session lifecycle, toolbar, and settings in our own code.
 
+
+## Compatibility risk requiring verification
+
+The pinned upstream `TerminalSession` implementation wraps the PTY descriptor by reflectively accessing the private `java.io.FileDescriptor.descriptor` field and calls `System.exit(1)` if that access fails. Android classifies this field as a non-SDK interface. The app must not lower its target SDK to bypass platform restrictions.
+
+The CI workflow therefore includes an API 35 emulator smoke test that starts `/system/bin/sh`, sends a command, verifies output, and checks process cleanup. Do not ship this dependency until the emulator test and a physical-device test pass. If descriptor access fails on supported Android releases, replace or fork the session adapter using public APIs, or choose a different renderer/PTY integration.
+
 ## Consequences
 
 The terminal rendering and PTY implementation move to a mature Android library. The app will host its Android View through Compose interop. The previous custom native PTY prototype becomes redundant and should be removed after the integrated library build and device smoke tests pass.
