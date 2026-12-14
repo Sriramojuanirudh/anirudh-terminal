@@ -30,10 +30,22 @@ jobs:
           api-level: 35
           target: google_apis
           arch: x86_64
-          script: gradle connectedDebugAndroidTest
+          script: |
+            set +e
+            gradle connectedDebugAndroidTest
+            test_status=$?
+            mkdir -p artifacts
+            adb logcat -d -v time > artifacts/api35-logcat.txt
+            echo "--- Android crash diagnostics ---"
+            grep -E -i "FATAL EXCEPTION|AndroidRuntime|Process:|Fatal signal|SIGABRT|SIGSEGV|hiddenapi|non-SDK|System\.exit|Instrumentation" artifacts/api35-logcat.txt | tail -n 250 || tail -n 250 artifacts/api35-logcat.txt
+            exit "$test_status"
         env:
           ANDROID_I_WANT_MY_TCG: yes
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
-          name: anirudh-terminal-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: anirudh-terminal-debug-diagnostics
+          path: |
+            app/build/outputs/apk/debug/app-debug.apk
+            artifacts/api35-logcat.txt
+          if-no-files-found: warn
