@@ -89,9 +89,10 @@ Java_com_anirudh_terminal_PtyNative_nativeStart(JNIEnv* /* env */, jobject /* th
         char arg0[] = "sh";
         char interactive[] = "-i";
         char term[] = "TERM=xterm-256color";
+        char home[] = "HOME=/data/user/0/com.anirudh.terminal/files";
         char path[] = "PATH=/system/bin:/system/xbin";
         char* child_argv[] = {arg0, interactive, nullptr};
-        char* child_env[] = {term, path, nullptr};
+        char* child_env[] = {term, path, home, nullptr};
         execve("/system/bin/sh", child_argv, child_env);
         _exit(127);
     }
