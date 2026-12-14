@@ -64,7 +64,7 @@ private fun TerminalHome() {
             input.startsWith("echo ") -> listOf(input.removePrefix("echo "))
             else -> listOf("Command not available in prototype: $input", "A real PTY-backed shell is a later engineering milestone.")
         }
-        history = if (input == "clear") emptyList() else history + TerminalLine("$ $input", true) + output.map { TerminalLine(it) }
+        history = if (input == "clear") emptyList() else history + TerminalLine("\$ $input", true) + output.map { TerminalLine(it) }
     }
 
     Column(Modifier.fillMaxSize().background(Background).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
