@@ -180,6 +180,7 @@ internal class TermuxTerminalViewModel(application: Application) : AndroidViewMo
     }
 
     fun attach(view: TerminalView) {
+        if (terminalView === view) return
         terminalView = view
         view.setTerminalViewClient(viewClient)
         view.setTextSize(12)
@@ -194,7 +195,7 @@ internal class TermuxTerminalViewModel(application: Application) : AndroidViewMo
     }
 
     fun send(bytes: ByteArray) {
-        if (!session.isRunning()) return
+        if (session.getPid() <= 0 || !session.isRunning()) return
         session.write(bytes, 0, bytes.size)
     }
 
