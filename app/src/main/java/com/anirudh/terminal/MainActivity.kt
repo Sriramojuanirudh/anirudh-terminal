@@ -76,10 +76,12 @@ private fun TerminalHome() {
                 }
             } catch (error: IOException) {
                 shellStatus = "SHELL EXITED"
+                session = null
                 terminalText += "\r\n[Shell session ended: ${error.message}]\r\n"
                 break
             } catch (error: Exception) {
                 shellStatus = "ERROR"
+                session = null
                 terminalText += "\r\n[Terminal read error: ${error.message}]\r\n"
                 break
             }
