@@ -8,8 +8,8 @@ import java.util.concurrent.atomic.AtomicBoolean
  * Owns one native PTY session. Call read, write, resize, signal and close from
  * Dispatchers.IO or another worker thread; these operations may block.
  *
- * Output is delivered as raw bytes so a terminal renderer can decode UTF-8 and
- * interpret ANSI/VT control sequences without corrupting split multibyte input.
+ * Output is delivered as raw bytes; callers should use a stateful UTF-8 decoder
+ * because a multibyte character may span multiple reads.
  */
 internal class PtySession private constructor(
     private val native: PtyNative,
@@ -58,9 +58,9 @@ internal class PtySession private constructor(
     companion object {
         fun open(): PtySession {
             val bridge = PtyNative()
-            val fd = bridge.nativeStart()
-            if (fd < 0) throw IOException("Unable to start /system/bin/sh PTY (errno ${-fd})")
-            return PtySession(bridge, fd)
+            val handle = bridge.nativeStart()
+            if (handle < 0) throw IOException("Unable to start /system/bin/sh PTY (errno ${-handle})")
+            return PtySession(bridge, handle)
         }
     }
 }
