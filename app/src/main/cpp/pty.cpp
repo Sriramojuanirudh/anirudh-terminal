@@ -3,6 +3,7 @@
 #include <cerrno>
 #include <csignal>
 #include <memory>
+#include <stdlib.h>
 #include <mutex>
 #include <unordered_map>
 #include <vector>
