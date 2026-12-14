@@ -7,14 +7,16 @@
 - JNI operations for session start, byte input/output, terminal resize, signal delivery, and close.
 - Kotlin session wrapper with error reporting and idempotent close.
 - Compose screen connected to the PTY: background output reader, command input, send action, and Ctrl+C control.
-- Per-session native I/O locking so a blocking output poll does not hold the global session registry lock or prevent writes.
+- Per-session native I/O locking so a bounded output poll does not hold the global session registry lock.
+- Opaque monotonic session handles to avoid stale calls accidentally targeting a reused file descriptor.
+- Stateful UTF-8 decoding across PTY read boundaries.
 - GitHub Actions workflow configured to install Android NDK and CMake.
 
 ## Verification
 - The previous demo-only build passed in GitHub Actions (run 49294460277).
-- A new native-enabled CI build is running; its result must be checked before treating this revision as build-verified.
+- Native-enabled GitHub Actions build passed for commit `f10b4ec707f30b82efb6503e86f682b3f9b272b7` (run 49298260155); a follow-up build for the UTF-8 decoder and later cleanup changes is still running.
 - The PTY is connected in application source, but successful process startup and interactive behavior have not yet been verified on a physical Android device.
-- Terminal output is currently displayed as decoded text. A full ANSI/VT terminal renderer, robust incremental UTF-8 decoding, dynamic terminal resize wiring, and multi-session UI are not implemented yet.
+- Terminal output is currently displayed as decoded text. A full ANSI/VT terminal renderer, dynamic terminal resize wiring, and multi-session UI are not implemented yet.
 
 ## Security boundaries
 - Shell is fixed to `/system/bin/sh`; no user-supplied executable path.
