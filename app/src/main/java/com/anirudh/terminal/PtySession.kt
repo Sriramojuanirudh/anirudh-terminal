@@ -13,27 +13,27 @@ import java.util.concurrent.atomic.AtomicBoolean
  */
 internal class PtySession private constructor(
     private val native: PtyNative,
-    private val masterFd: Int
+    private val sessionHandle: Int
 ) : Closeable {
     private val closed = AtomicBoolean(false)
 
     fun read(buffer: ByteArray, timeoutMs: Int = 100): Int {
         checkOpen()
-        val result = native.nativeRead(masterFd, buffer, timeoutMs)
+        val result = native.nativeRead(sessionHandle, buffer, timeoutMs)
         if (result < 0) throw IOException("PTY read failed (errno ${-result})")
         return result
     }
 
     fun write(bytes: ByteArray) {
         checkOpen()
-        val result = native.nativeWrite(masterFd, bytes)
+        val result = native.nativeWrite(sessionHandle, bytes)
         if (result < 0) throw IOException("PTY write failed (errno ${-result})")
         if (result != bytes.size) throw IOException("PTY accepted only $result of ${bytes.size} bytes")
     }
 
     fun resize(rows: Int, columns: Int) {
         checkOpen()
-        val result = native.nativeResize(masterFd, rows, columns)
+        val result = native.nativeResize(sessionHandle, rows, columns)
         if (result != 0) throw IOException("PTY resize failed (errno ${-result})")
     }
 
@@ -48,7 +48,7 @@ internal class PtySession private constructor(
 
     override fun close() {
         if (closed.compareAndSet(false, true)) {
-            val result = native.nativeClose(masterFd)
+            val result = native.nativeClose(sessionHandle)
             if (result != 0 && result != -9) {
                 throw IOException("PTY close failed (errno ${-result})")
             }
