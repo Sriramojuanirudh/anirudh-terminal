@@ -5,6 +5,7 @@
 #include <cstring>
 #include <mutex>
 #include <string>
+#include <cstdlib>
 #include <unordered_map>
 
 #include <fcntl.h>
@@ -107,7 +108,7 @@ Java_com_anirudh_terminal_PtyNative_nativeRead(
     do {
         count = read(fd, bytes, static_cast<size_t>(capacity));
     } while (count < 0 && errno == EINTR);
-    if (count > 0) env->ReleaseByteArrayRegion(output, 0, static_cast<jsize>(count), bytes);
+    if (count > 0) env->SetByteArrayRegion(output, 0, static_cast<jsize>(count), bytes);
     env->ReleaseByteArrayElements(output, bytes, JNI_ABORT);
     if (count == 0) return -EPIPE;
     return count < 0 ? -errno : static_cast<jint>(count);
