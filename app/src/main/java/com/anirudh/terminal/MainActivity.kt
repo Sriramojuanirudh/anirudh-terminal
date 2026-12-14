@@ -155,7 +155,7 @@ private fun TerminalHome() {
                         active.resize(terminalRows, terminalColumns)
                     }
                 }.onFailure {
-                    terminalText += "\\r\\n[Terminal resize failed: ${it.message}]\\r\\n"
+                    terminalText += "\r\n[Terminal resize failed: ${it.message}]\r\n"
                 }
             }
 
