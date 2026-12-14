@@ -1,11 +1,11 @@
 #include <jni.h>
 
-#include <cerrno>
 #include <atomic>
+#include <cerrno>
 #include <csignal>
 #include <memory>
-#include <stdlib.h>
 #include <mutex>
+#include <stdlib.h>
 #include <unordered_map>
 #include <vector>
 
@@ -31,9 +31,9 @@ std::mutex sessions_mutex;
 std::unordered_map<int, std::shared_ptr<Session>> sessions;
 std::atomic<int> next_session_handle{1};
 
-std::shared_ptr<Session> find_session(int fd) {
+std::shared_ptr<Session> find_session(int handle) {
     std::lock_guard<std::mutex> lock(sessions_mutex);
-    const auto it = sessions.find(fd);
+    const auto it = sessions.find(handle);
     return it == sessions.end() ? nullptr : it->second;
 }
 }  // namespace
@@ -96,7 +96,6 @@ Java_com_anirudh_terminal_PtyNative_nativeStart(JNIEnv* /* env */, jobject /* th
         _exit(127);
     }
 
-    auto session = std::make_shared<Session>(master, pid);
     const int handle = next_session_handle.fetch_add(1);
     if (handle <= 0) {
         close(master);
@@ -105,6 +104,8 @@ Java_com_anirudh_terminal_PtyNative_nativeStart(JNIEnv* /* env */, jobject /* th
         while (waitpid(pid, &status, 0) < 0 && errno == EINTR) {}
         return -EMFILE;
     }
+
+    auto session = std::make_shared<Session>(master, pid);
     {
         std::lock_guard<std::mutex> lock(sessions_mutex);
         sessions.emplace(handle, session);
@@ -114,7 +115,7 @@ Java_com_anirudh_terminal_PtyNative_nativeStart(JNIEnv* /* env */, jobject /* th
 
 extern "C" JNIEXPORT jint JNICALL
 Java_com_anirudh_terminal_PtyNative_nativeRead(
-    JNIEnv* env, jobject /* thiz */, jint fd, jbyteArray output, jint timeout_ms) {
+    JNIEnv* env, jobject /* thiz */, jint handle, jbyteArray output, jint timeout_ms) {
     if (output == nullptr) return -EINVAL;
     const auto session = find_session(handle);
     if (!session) return -EBADF;
@@ -149,7 +150,7 @@ Java_com_anirudh_terminal_PtyNative_nativeRead(
 
 extern "C" JNIEXPORT jint JNICALL
 Java_com_anirudh_terminal_PtyNative_nativeWrite(
-    JNIEnv* env, jobject /* thiz */, jint fd, jbyteArray input) {
+    JNIEnv* env, jobject /* thiz */, jint handle, jbyteArray input) {
     if (input == nullptr) return -EINVAL;
     const auto session = find_session(handle);
     if (!session) return -EBADF;
@@ -178,7 +179,7 @@ Java_com_anirudh_terminal_PtyNative_nativeWrite(
 
 extern "C" JNIEXPORT jint JNICALL
 Java_com_anirudh_terminal_PtyNative_nativeResize(
-    JNIEnv* /* env */, jobject /* thiz */, jint fd, jint rows, jint columns) {
+    JNIEnv* /* env */, jobject /* thiz */, jint handle, jint rows, jint columns) {
     const auto session = find_session(handle);
     if (!session) return -EBADF;
     std::lock_guard<std::mutex> io_lock(session->io_mutex);
@@ -193,7 +194,7 @@ Java_com_anirudh_terminal_PtyNative_nativeResize(
 
 extern "C" JNIEXPORT jint JNICALL
 Java_com_anirudh_terminal_PtyNative_nativeSignal(
-    JNIEnv* /* env */, jobject /* thiz */, jint fd, jint signal_number) {
+    JNIEnv* /* env */, jobject /* thiz */, jint handle, jint signal_number) {
     const auto session = find_session(handle);
     if (!session) return -EBADF;
     std::lock_guard<std::mutex> io_lock(session->io_mutex);
@@ -204,7 +205,7 @@ Java_com_anirudh_terminal_PtyNative_nativeSignal(
 
 extern "C" JNIEXPORT jint JNICALL
 Java_com_anirudh_terminal_PtyNative_nativeClose(
-    JNIEnv* /* env */, jobject /* thiz */, jint fd) {
+    JNIEnv* /* env */, jobject /* thiz */, jint handle) {
     std::shared_ptr<Session> session;
     {
         std::lock_guard<std::mutex> lock(sessions_mutex);
