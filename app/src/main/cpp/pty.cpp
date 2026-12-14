@@ -2,11 +2,10 @@
 
 #include <cerrno>
 #include <csignal>
-#include <cstring>
+#include <memory>
 #include <mutex>
-#include <string>
-#include <cstdlib>
 #include <unordered_map>
+#include <vector>
 
 #include <fcntl.h>
 #include <poll.h>
@@ -17,14 +16,28 @@
 #include <unistd.h>
 
 namespace {
-std::mutex sessions_mutex;
-std::unordered_map<int, pid_t> sessions;
+struct Session {
+    int master_fd;
+    pid_t child_pid;
+    std::mutex io_mutex;
+    bool closed = false;
 
+    Session(int fd, pid_t pid) : master_fd(fd), child_pid(pid) {}
+};
+
+std::mutex sessions_mutex;
+std::unordered_map<int, std::shared_ptr<Session>> sessions;
+
+std::shared_ptr<Session> find_session(int fd) {
+    std::lock_guard<std::mutex> lock(sessions_mutex);
+    const auto it = sessions.find(fd);
+    return it == sessions.end() ? nullptr : it->second;
+}
 }  // namespace
 
 extern "C" JNIEXPORT jint JNICALL
-Java_com_anirudh_terminal_PtyNative_nativeStart(JNIEnv* env, jobject /* thiz */) {
-    int master = posix_openpt(O_RDWR | O_NOCTTY | O_CLOEXEC);
+Java_com_anirudh_terminal_PtyNative_nativeStart(JNIEnv* /* env */, jobject /* thiz */) {
+    const int master = posix_openpt(O_RDWR | O_NOCTTY | O_CLOEXEC);
     if (master < 0) return -errno;
 
     if (grantpt(master) != 0 || unlockpt(master) != 0) {
@@ -38,6 +51,15 @@ Java_com_anirudh_terminal_PtyNative_nativeStart(JNIEnv* env, jobject /* thiz */)
     if (name_error != 0) {
         close(master);
         return -name_error;
+    }
+
+    winsize initial_size{};
+    initial_size.ws_row = 24;
+    initial_size.ws_col = 80;
+    if (ioctl(master, TIOCSWINSZ, &initial_size) != 0) {
+        const int error = errno;
+        close(master);
+        return -error;
     }
 
     const pid_t pid = fork();
@@ -54,7 +76,6 @@ Java_com_anirudh_terminal_PtyNative_nativeStart(JNIEnv* env, jobject /* thiz */)
         const int slave = open(slave_name, O_RDWR);
         if (slave < 0) _exit(126);
         if (ioctl(slave, TIOCSCTTY, 0) < 0) _exit(126);
-
         if (dup2(slave, STDIN_FILENO) < 0 ||
             dup2(slave, STDOUT_FILENO) < 0 ||
             dup2(slave, STDERR_FILENO) < 0) {
@@ -62,7 +83,6 @@ Java_com_anirudh_terminal_PtyNative_nativeStart(JNIEnv* env, jobject /* thiz */)
         }
         if (slave > STDERR_FILENO) close(slave);
 
-        // Keep the post-fork path async-signal-safe until execve().
         char arg0[] = "sh";
         char interactive[] = "-i";
         char term[] = "TERM=xterm-256color";
@@ -73,9 +93,10 @@ Java_com_anirudh_terminal_PtyNative_nativeStart(JNIEnv* env, jobject /* thiz */)
         _exit(127);
     }
 
+    auto session = std::make_shared<Session>(master, pid);
     {
         std::lock_guard<std::mutex> lock(sessions_mutex);
-        sessions.emplace(master, pid);
+        sessions.emplace(master, session);
     }
     return master;
 }
@@ -83,111 +104,124 @@ Java_com_anirudh_terminal_PtyNative_nativeStart(JNIEnv* env, jobject /* thiz */)
 extern "C" JNIEXPORT jint JNICALL
 Java_com_anirudh_terminal_PtyNative_nativeRead(
     JNIEnv* env, jobject /* thiz */, jint fd, jbyteArray output, jint timeout_ms) {
-    std::unique_lock<std::mutex> session_lock(sessions_mutex);
-    if (sessions.find(fd) == sessions.end() || output == nullptr) return -EBADF;
+    if (output == nullptr) return -EINVAL;
+    const auto session = find_session(fd);
+    if (!session) return -EBADF;
+
+    std::lock_guard<std::mutex> io_lock(session->io_mutex);
+    if (session->closed) return -EBADF;
 
     const jsize capacity = env->GetArrayLength(output);
     if (capacity <= 0) return 0;
 
-    pollfd descriptor{fd, POLLIN, 0};
+    pollfd descriptor{session->master_fd, POLLIN, 0};
     int ready;
     do {
-        ready = poll(&descriptor, 1, timeout_ms);
+        ready = poll(&descriptor, 1, timeout_ms < 0 ? -1 : timeout_ms);
     } while (ready < 0 && errno == EINTR);
+
     if (ready == 0) return 0;
     if (ready < 0) return -errno;
-    if ((descriptor.revents & (POLLERR | POLLNVAL)) != 0) return -EIO;
+    if ((descriptor.revents & POLLNVAL) != 0) return -EBADF;
 
-    jbyte* bytes = env->GetByteArrayElements(output, nullptr);
-    if (bytes == nullptr) return -ENOMEM;
+    std::vector<jbyte> bytes(static_cast<size_t>(capacity));
     ssize_t count;
     do {
-        count = read(fd, bytes, static_cast<size_t>(capacity));
+        count = read(session->master_fd, bytes.data(), bytes.size());
     } while (count < 0 && errno == EINTR);
-    if (count > 0) env->SetByteArrayRegion(output, 0, static_cast<jsize>(count), bytes);
-    env->ReleaseByteArrayElements(output, bytes, JNI_ABORT);
+
+    if (count < 0) return -errno;
     if (count == 0) return -EPIPE;
-    return count < 0 ? -errno : static_cast<jint>(count);
+    env->SetByteArrayRegion(output, 0, static_cast<jsize>(count), bytes.data());
+    return env->ExceptionCheck() ? -EFAULT : static_cast<jint>(count);
 }
 
 extern "C" JNIEXPORT jint JNICALL
 Java_com_anirudh_terminal_PtyNative_nativeWrite(
     JNIEnv* env, jobject /* thiz */, jint fd, jbyteArray input) {
-    std::unique_lock<std::mutex> session_lock(sessions_mutex);
-    if (sessions.find(fd) == sessions.end() || input == nullptr) return -EBADF;
+    if (input == nullptr) return -EINVAL;
+    const auto session = find_session(fd);
+    if (!session) return -EBADF;
+
+    std::lock_guard<std::mutex> io_lock(session->io_mutex);
+    if (session->closed) return -EBADF;
+
     const jsize length = env->GetArrayLength(input);
     if (length > 65536) return -EMSGSIZE;
-
-    jbyte* bytes = env->GetByteArrayElements(input, nullptr);
-    if (bytes == nullptr) return -ENOMEM;
+    std::vector<jbyte> bytes(static_cast<size_t>(length));
+    env->GetByteArrayRegion(input, 0, length, bytes.data());
+    if (env->ExceptionCheck()) return -EFAULT;
 
     jsize offset = 0;
     while (offset < length) {
-        const ssize_t count = write(fd, bytes + offset, static_cast<size_t>(length - offset));
+        const ssize_t count = write(
+            session->master_fd, bytes.data() + offset,
+            static_cast<size_t>(length - offset));
         if (count < 0 && errno == EINTR) continue;
-        if (count < 0) {
-            const int error = errno;
-            env->ReleaseByteArrayElements(input, bytes, JNI_ABORT);
-            return -error;
-        }
+        if (count < 0) return -errno;
+        if (count == 0) return -EIO;
         offset += static_cast<jsize>(count);
     }
-    env->ReleaseByteArrayElements(input, bytes, JNI_ABORT);
     return offset;
 }
 
 extern "C" JNIEXPORT jint JNICALL
 Java_com_anirudh_terminal_PtyNative_nativeResize(
     JNIEnv* /* env */, jobject /* thiz */, jint fd, jint rows, jint columns) {
-    std::lock_guard<std::mutex> session_lock(sessions_mutex);
-    if (sessions.find(fd) == sessions.end()) return -EBADF;
+    const auto session = find_session(fd);
+    if (!session) return -EBADF;
+    std::lock_guard<std::mutex> io_lock(session->io_mutex);
+    if (session->closed) return -EBADF;
     if (rows < 1 || rows > 1000 || columns < 1 || columns > 1000) return -EINVAL;
+
     winsize size{};
     size.ws_row = static_cast<unsigned short>(rows);
     size.ws_col = static_cast<unsigned short>(columns);
-    return ioctl(fd, TIOCSWINSZ, &size) == 0 ? 0 : -errno;
+    return ioctl(session->master_fd, TIOCSWINSZ, &size) == 0 ? 0 : -errno;
 }
 
 extern "C" JNIEXPORT jint JNICALL
 Java_com_anirudh_terminal_PtyNative_nativeSignal(
     JNIEnv* /* env */, jobject /* thiz */, jint fd, jint signal_number) {
-    std::lock_guard<std::mutex> session_lock(sessions_mutex);
-    const auto it = sessions.find(fd);
-    if (it == sessions.end() || it->second <= 0) return -EBADF;
-    const pid_t pid = it->second;
+    const auto session = find_session(fd);
+    if (!session) return -EBADF;
+    std::lock_guard<std::mutex> io_lock(session->io_mutex);
+    if (session->closed) return -EBADF;
     if (signal_number != SIGINT && signal_number != SIGTERM && signal_number != SIGHUP) return -EINVAL;
-    return kill(-pid, signal_number) == 0 ? 0 : -errno;
+    return kill(-session->child_pid, signal_number) == 0 ? 0 : -errno;
 }
 
 extern "C" JNIEXPORT jint JNICALL
 Java_com_anirudh_terminal_PtyNative_nativeClose(
     JNIEnv* /* env */, jobject /* thiz */, jint fd) {
-    pid_t pid = -1;
+    std::shared_ptr<Session> session;
     {
         std::lock_guard<std::mutex> lock(sessions_mutex);
         const auto it = sessions.find(fd);
         if (it == sessions.end()) return -EBADF;
-        pid = it->second;
+        session = it->second;
         sessions.erase(it);
     }
 
-    close(fd);
-    if (pid > 0) {
-        kill(-pid, SIGHUP);
-        int status = 0;
-        bool reaped = false;
-        for (int attempt = 0; attempt < 20; ++attempt) {
-            const pid_t result = waitpid(pid, &status, WNOHANG);
-            if (result == pid || (result < 0 && errno == ECHILD)) {
-                reaped = true;
-                break;
-            }
-            usleep(25000);
+    std::lock_guard<std::mutex> io_lock(session->io_mutex);
+    if (session->closed) return 0;
+    session->closed = true;
+    close(session->master_fd);
+
+    kill(-session->child_pid, SIGHUP);
+    int status = 0;
+    bool reaped = false;
+    for (int attempt = 0; attempt < 20; ++attempt) {
+        const pid_t result = waitpid(session->child_pid, &status, WNOHANG);
+        if (result == session->child_pid || (result < 0 && errno == ECHILD)) {
+            reaped = true;
+            break;
         }
-        if (!reaped) {
-            kill(-pid, SIGKILL);
-            while (waitpid(pid, &status, 0) < 0 && errno == EINTR) {}
-        }
+        usleep(25000);
+    }
+    if (!reaped) {
+        kill(-session->child_pid, SIGKILL);
+        while (waitpid(session->child_pid, &status, 0) < 0 && errno == EINTR) {}
     }
     return 0;
 }
