@@ -5,12 +5,12 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -18,16 +18,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import java.text.DateFormat
-import java.util.Date
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.IOException
+import java.nio.charset.StandardCharsets
 
 private val Background = Color(0xFF080D16)
 private val Panel = Color(0xFF101A29)
 private val Green = Color(0xFF65E6A5)
 private val Muted = Color(0xFF91A3B8)
+private val TextColor = Color(0xFFD5DFEA)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -36,81 +42,186 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private data class TerminalLine(val text: String, val isCommand: Boolean = false)
-
 @Composable
 private fun TerminalHome() {
     var command by remember { mutableStateOf("") }
-    var history by remember {
-        mutableStateOf(listOf(
-            TerminalLine("ANIRUDH TERMINAL  •  Android prototype"),
-            TerminalLine("This build uses a safe demo command interpreter, not a system shell."),
-            TerminalLine("Type 'help' to see available commands.")
-        ))
+    var terminalText by remember {
+        mutableStateOf("ANIRUDH TERMINAL  •  Native PTY preview\r\nStarting local Android shell…\r\n")
     }
+    var shellStatus by remember { mutableStateOf("STARTING") }
+    var session by remember { mutableStateOf<PtySession?>(null) }
+    val scope = rememberCoroutineScope()
+    val scrollState = rememberScrollState()
 
-    fun execute(raw: String) {
-        val input = raw.trim()
-        if (input.isEmpty()) return
-        val output = when {
-            input == "help" -> listOf("Available: help, clear, pwd, ls, whoami, uname, date, echo <text>, history", "Commands are simulated. Arbitrary OS commands are disabled.")
-            input == "pwd" -> listOf("/data/user/0/com.anirudh.terminal/files")
-            input == "ls" -> listOf("Documents/   Downloads/   projects/   .config/")
-            input == "whoami" -> listOf("anirudh")
-            input == "uname" || input == "uname -a" -> listOf("Android userspace • ARM64 (prototype)")
-            input == "date" -> listOf(DateFormat.getDateTimeInstance().format(Date()))
-            input == "history" -> history.filter { it.isCommand }.map { it.text }
-            input == "clear" -> emptyList()
-            input.startsWith("echo ") -> listOf(input.removePrefix("echo "))
-            else -> listOf("Command not available in prototype: $input", "A real PTY-backed shell is a later engineering milestone.")
+    LaunchedEffect(Unit) {
+        try {
+            val opened = withContext(Dispatchers.IO) { PtySession.open() }
+            session = opened
+            shellStatus = "CONNECTED"
+        } catch (error: Exception) {
+            shellStatus = "FAILED"
+            terminalText += "\r\n[Unable to start local shell: ${error.message}]\r\n"
         }
-        history = if (input == "clear") emptyList() else history + TerminalLine("\$ $input", true) + output.map { TerminalLine(it) }
     }
 
-    Column(Modifier.fillMaxSize().background(Background).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+    LaunchedEffect(session) {
+        val active = session ?: return@LaunchedEffect
+        val buffer = ByteArray(8192)
+        while (isActive) {
+            try {
+                val count = withContext(Dispatchers.IO) { active.read(buffer, 250) }
+                if (count > 0) {
+                    val chunk = String(buffer, 0, count, StandardCharsets.UTF_8)
+                    terminalText = (terminalText + chunk).takeLast(80000)
+                }
+            } catch (error: IOException) {
+                shellStatus = "SHELL EXITED"
+                terminalText += "\r\n[Shell session ended: ${error.message}]\r\n"
+                break
+            } catch (error: Exception) {
+                shellStatus = "ERROR"
+                terminalText += "\r\n[Terminal read error: ${error.message}]\r\n"
+                break
+            }
+        }
+    }
+
+    DisposableEffect(session) {
+        val active = session
+        onDispose {
+            if (active != null) {
+                Thread({ runCatching { active.close() } }, "anirudh-pty-close").start()
+            }
+        }
+    }
+
+    LaunchedEffect(terminalText) {
+        scrollState.animateScrollTo(scrollState.maxValue)
+    }
+
+    fun writeToShell(value: String) {
+        val active = session ?: return
+        scope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    active.write(value.toByteArray(StandardCharsets.UTF_8))
+                }
+            } catch (error: Exception) {
+                shellStatus = "WRITE ERROR"
+                terminalText += "\r\n[Input error: ${error.message}]\r\n"
+            }
+        }
+    }
+
+    Column(
+        Modifier.fillMaxSize().background(Background).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
             Column {
-                Text("ANIRUDH", color = Color.White, fontSize = 22.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                Text("ANIRUDH", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                 Text("TERMINAL", color = Green, fontSize = 12.sp, letterSpacing = 3.sp)
             }
             Surface(color = Panel, shape = RoundedCornerShape(50)) {
-                Text(" PREVIEW 0.1.0 ", color = Green, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp))
+                Text(" PTY PREVIEW 0.2.0 ", color = Green, fontSize = 11.sp,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp))
             }
         }
+
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            StatusChip("ANDROID", "ARM64")
-            StatusChip("SESSION", "LOCAL")
-            StatusChip("SHELL", "DEMO")
+            StatusChip("DEVICE", "ANDROID")
+            StatusChip("SESSION", if (session == null) "LOCAL" else "PTY")
+            StatusChip("SHELL", shellStatus)
         }
-        Surface(color = Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.weight(1f).fillMaxWidth()) {
-            LazyColumn(Modifier.fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                items(history) { line ->
-                    Text(line.text, color = if (line.isCommand) Green else Color(0xFFD5DFEA), fontFamily = FontFamily.Monospace, fontSize = 12.sp, lineHeight = 18.sp)
-                }
+
+        Surface(
+            color = Panel,
+            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier.weight(1f).fillMaxWidth()
+        ) {
+            Text(
+                text = terminalText,
+                color = TextColor,
+                fontFamily = FontFamily.Monospace,
+                fontSize = 12.sp,
+                lineHeight = 18.sp,
+                modifier = Modifier.fillMaxSize().verticalScroll(scrollState).padding(14.dp)
+            )
+        }
+
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(
+                onClick = {
+                    val active = session
+                    if (active != null) scope.launch {
+                        runCatching { withContext(Dispatchers.IO) { active.interrupt() } }
+                            .onFailure { terminalText += "\r\n[Ctrl+C failed: ${it.message}]\r\n" }
+                    }
+                },
+                enabled = session != null
+            ) { Text("CTRL+C", color = Green) }
+
+            OutlinedButton(onClick = { terminalText = "" }) {
+                Text("CLEAR VIEW", color = Muted)
             }
         }
+
         Surface(color = Panel, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
-            Row(Modifier.padding(horizontal = 12.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Text("$", color = Green, fontFamily = FontFamily.Monospace)
                 Spacer(Modifier.width(10.dp))
                 BasicTextField(
-                    value = command, onValueChange = { command = it }, modifier = Modifier.weight(1f), singleLine = true,
+                    value = command,
+                    onValueChange = { command = it },
+                    modifier = Modifier.weight(1f).heightIn(min = 44.dp),
+                    singleLine = true,
+                    enabled = session != null,
                     textStyle = TextStyle(color = Color.White, fontFamily = FontFamily.Monospace, fontSize = 14.sp),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                    keyboardActions = KeyboardActions(onSend = { execute(command); command = "" }),
-                    decorationBox = { inner -> Box { if (command.isEmpty()) Text("Enter a demo command…", color = Muted, fontSize = 13.sp); inner() } }
+                    keyboardActions = KeyboardActions(onSend = {
+                        val submitted = command
+                        command = ""
+                        writeToShell("$submitted\n")
+                    }),
+                    decorationBox = { inner ->
+                        Box(contentAlignment = Alignment.CenterStart) {
+                            if (command.isEmpty()) Text("Type a shell command…", color = Muted, fontSize = 13.sp)
+                            inner()
+                        }
+                    }
                 )
-                TextButton(onClick = { execute(command); command = "" }) { Text("RUN", color = Green) }
+                TextButton(
+                    onClick = {
+                        val submitted = command
+                        command = ""
+                        writeToShell("$submitted\n")
+                    },
+                    enabled = session != null
+                ) { Text("SEND", color = Green) }
             }
         }
-        Text("Built by Sriramoju Anirudh • Safe prototype; no arbitrary command execution", color = Muted, fontSize = 10.sp)
+        Text(
+            "Local /system/bin/sh • Runs as the app user • No root access",
+            color = Muted,
+            fontSize = 10.sp
+        )
     }
 }
 
 @Composable
 private fun StatusChip(label: String, value: String) {
     Surface(color = Panel, shape = RoundedCornerShape(8.dp)) {
-        Row(Modifier.padding(horizontal = 9.dp, vertical = 7.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        Row(
+            Modifier.padding(horizontal = 9.dp, vertical = 7.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
             Text(label, color = Muted, fontSize = 9.sp)
             Text(value, color = Green, fontSize = 9.sp)
         }
