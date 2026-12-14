@@ -67,21 +67,24 @@ private fun TerminalHome() {
     LaunchedEffect(session) {
         val active = session ?: return@LaunchedEffect
         val buffer = ByteArray(8192)
+        val decoder = Utf8StreamDecoder()
         while (isActive) {
             try {
                 val count = withContext(Dispatchers.IO) { active.read(buffer, 250) }
                 if (count > 0) {
-                    val chunk = String(buffer, 0, count, StandardCharsets.UTF_8)
-                    terminalText = (terminalText + chunk).takeLast(80000)
+                    val chunk = decoder.decode(buffer, count)
+                    if (chunk.isNotEmpty()) terminalText = (terminalText + chunk).takeLast(80000)
                 }
             } catch (error: IOException) {
                 shellStatus = "SHELL EXITED"
                 session = null
+                terminalText += decoder.finish()
                 terminalText += "\r\n[Shell session ended: ${error.message}]\r\n"
                 break
             } catch (error: Exception) {
                 shellStatus = "ERROR"
                 session = null
+                terminalText += runCatching { decoder.finish() }.getOrDefault("")
                 terminalText += "\r\n[Terminal read error: ${error.message}]\r\n"
                 break
             }
