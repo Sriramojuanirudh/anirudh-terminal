@@ -196,7 +196,7 @@ internal class TermuxTerminalViewModel(application: Application) : AndroidViewMo
     }
 
     override fun onCleared() {
-        session.finishIfRunning()
+        if (session.getPid() > 0 && session.isRunning()) session.finishIfRunning()
         terminalView = null
         super.onCleared()
     }
