@@ -25,16 +25,26 @@ def inspect_manifest(path: Path) -> None:
         if node.tag in {"uses-permission", "uses-permission-sdk-23",
                         "uses-permission-sdk-m", "uses-permission-sdk-28"}
     ]
-    if permission_nodes:
-        details = []
-        for node in permission_nodes:
-            name = node.get(ANDROID + "name", "<unnamed>")
-            max_sdk = node.get(ANDROID + "maxSdkVersion")
-            suffix = f" (maxSdkVersion={max_sdk})" if max_sdk else ""
-            details.append(f"{name}{suffix}")
+    # AndroidX may add this app-scoped signature permission to protect
+    # dynamically registered, non-exported broadcast receivers. It is not
+    # an Android system permission and must be declared as signature-only.
+    allowed_receiver_permission = "com.anirudh.terminal.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+    custom_permissions = {
+        node.get(ANDROID + "name"): node.get(ANDROID + "protectionLevel", "").lower()
+        for node in root.findall("permission")
+    }
+    unexpected = []
+    for node in permission_nodes:
+        name = node.get(ANDROID + "name", "<unnamed>")
+        if name == allowed_receiver_permission and custom_permissions.get(name) == "signature":
+            continue
+        max_sdk = node.get(ANDROID + "maxSdkVersion")
+        suffix = f" (maxSdkVersion={max_sdk})" if max_sdk else ""
+        unexpected.append(f"{name}{suffix}")
+    if unexpected:
         fail(
-            f"{path.relative_to(ROOT)} declares permissions: {', '.join(details)}; "
-            "inspect the dependency that contributed each permission before approving or removing it"
+            f"{path.relative_to(ROOT)} declares unapproved permissions: {', '.join(unexpected)}; "
+            "review the permission source and explicitly approve only if required"
         )
 
     application = root.find("application")
