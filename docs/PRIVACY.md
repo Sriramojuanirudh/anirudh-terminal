@@ -9,7 +9,7 @@
 ## Current behavior verified in the repository
 
 - The app starts Android's `/system/bin/sh` as an unprivileged process under the app's Android UID. It does not request root access.
-- The source Android manifest declares no Android permissions, including `INTERNET`.
+- The source Android manifest declares no Android system permissions, including `INTERNET`. The merged manifest includes the app-scoped `com.anirudh.terminal.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` custom permission, restricted to `signature` protection, to guard non-exported dynamic broadcast receivers. This is not an internet, location, contacts, or storage permission.
 - Android app backup is disabled with `android:allowBackup="false"`.
 - No analytics, advertising, account, or telemetry SDK is intentionally included in the declared app dependencies.
 - The app stores the terminal font-size preference in app-private SharedPreferences.
