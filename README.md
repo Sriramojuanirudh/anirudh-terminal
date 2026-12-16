@@ -26,8 +26,10 @@ This is a development build, not yet a production release. Physical-device testi
 ## Build validation
 GitHub Actions builds a debug APK and an unsigned release Android App Bundle. The unsigned AAB is for build validation only; it must be signed through the publisher-controlled Play App Signing workflow before Play Console upload.
 
+CI also runs a privacy guard that checks source and merged manifests for declared permissions, verifies backup is disabled and cleartext traffic is not enabled, and scans runtime dependencies for selected analytics/advertising/crash-reporting SDKs. This is a guardrail, not a complete security audit.
+
 ## Security and privacy
-The shell is fixed to `/system/bin/sh`, runs without root, and uses the app sandbox. No telemetry or shell-history upload is implemented. Review the current manifest and privacy disclosures before release.
+The shell is fixed to `/system/bin/sh`, runs without root, and uses the app sandbox. No telemetry or shell-history upload is implemented in the current code. See [docs/PRIVACY.md](docs/PRIVACY.md) for the technical data-handling baseline and release requirements, and [docs/SECURITY.md](docs/SECURITY.md) for the security checklist.
 
 ## Publisher
 **Sriramoju Anirudh**
