@@ -137,7 +137,7 @@ internal class TermuxTerminalViewModel(application: Application) : AndroidViewMo
 
     fun increaseFontSize() = updateFontSize(fontSize + 1)
     fun decreaseFontSize() = updateFontSize(fontSize - 1)
-    fun reupdateFontSize() = updateFontSize(DEFAULT_TERMINAL_FONT_SIZE)
+    fun resetFontSize() = updateFontSize(DEFAULT_TERMINAL_FONT_SIZE)
 
     private fun updateFontSize(requestedSize: Int) {
         val newSize = requestedSize.coerceIn(MIN_TERMINAL_FONT_SIZE, MAX_TERMINAL_FONT_SIZE)
