@@ -19,14 +19,21 @@ import com.termux.view.TerminalView
 import com.termux.view.TerminalViewClient
 import java.nio.charset.StandardCharsets
 
-/**
- * Owns the terminal process across Activity recreation and adapts Termux's
- * Apache-2.0 terminal engine to this app's UI and lifecycle.
- */
+private const val MIN_TERMINAL_FONT_SIZE = 8
+private const val MAX_TERMINAL_FONT_SIZE = 32
+private const val DEFAULT_TERMINAL_FONT_SIZE = 14
+
 internal class TermuxTerminalViewModel(application: Application) : AndroidViewModel(application) {
+    private val preferences = application.getSharedPreferences("terminal_preferences", Context.MODE_PRIVATE)
+
     var status by mutableStateOf("STARTING")
         private set
     var title by mutableStateOf("ANIRUDH TERMINAL")
+        private set
+    var fontSize by mutableStateOf(
+        preferences.getInt("font_size", DEFAULT_TERMINAL_FONT_SIZE)
+            .coerceIn(MIN_TERMINAL_FONT_SIZE, MAX_TERMINAL_FONT_SIZE)
+    )
         private set
 
     private var terminalView: TerminalView? = null
@@ -39,67 +46,35 @@ internal class TermuxTerminalViewModel(application: Application) : AndroidViewMo
             if (changedSession.getPid() > 0) status = "CONNECTED"
             terminalView?.onScreenUpdated()
         }
-
         override fun onTitleChanged(changedSession: TerminalSession) {
             title = changedSession.getTitle() ?: "ANIRUDH TERMINAL"
         }
-
-        override fun onSessionFinished(finishedSession: TerminalSession) {
-            status = "EXITED"
-        }
-
+        override fun onSessionFinished(finishedSession: TerminalSession) { status = "EXITED" }
         override fun onCopyTextToClipboard(session: TerminalSession, text: String) {
             clipboard.setPrimaryClip(ClipData.newPlainText("Terminal", text))
         }
-
         override fun onPasteTextFromClipboard(session: TerminalSession) {
             val clip = clipboard.primaryClip ?: return
             if (clip.itemCount < 1) return
-            val text = clip.getItemAt(0).coerceToText(application).toString()
-            val bytes = text.toByteArray(StandardCharsets.UTF_8)
+            val bytes = clip.getItemAt(0).coerceToText(application).toString()
+                .toByteArray(StandardCharsets.UTF_8)
             session.write(bytes, 0, bytes.size)
         }
-
         override fun onBell(session: TerminalSession) = Unit
-
-        override fun onColorsChanged(session: TerminalSession) {
-            terminalView?.invalidate()
-        }
-
+        override fun onColorsChanged(session: TerminalSession) { terminalView?.invalidate() }
         override fun onTerminalCursorStateChange(state: Boolean) {
             terminalView?.setTerminalCursorBlinkerState(state, true)
         }
-
         override fun getTerminalCursorStyle(): Int? = null
-
-        override fun logError(tag: String, message: String) {
-            Log.e(tag, message)
-        }
-
-        override fun logWarn(tag: String, message: String) {
-            Log.w(tag, message)
-        }
-
-        override fun logInfo(tag: String, message: String) {
-            Log.i(tag, message)
-        }
-
-        override fun logDebug(tag: String, message: String) {
-            Log.d(tag, message)
-        }
-
-        override fun logVerbose(tag: String, message: String) {
-            Log.v(tag, message)
-        }
-
+        override fun logError(tag: String, message: String) { Log.e(tag, message) }
+        override fun logWarn(tag: String, message: String) { Log.w(tag, message) }
+        override fun logInfo(tag: String, message: String) { Log.i(tag, message) }
+        override fun logDebug(tag: String, message: String) { Log.d(tag, message) }
+        override fun logVerbose(tag: String, message: String) { Log.v(tag, message) }
         override fun logStackTraceWithMessage(tag: String, message: String, e: Exception) {
             Log.e(tag, message, e)
         }
-
-        override fun logStackTrace(tag: String, e: Exception) {
-            Log.e(tag, e.message, e)
-        }
-
+        override fun logStackTrace(tag: String, e: Exception) { Log.e(tag, e.message, e) }
     }
 
     val session = TerminalSession(
@@ -117,15 +92,20 @@ internal class TermuxTerminalViewModel(application: Application) : AndroidViewMo
     )
 
     val viewClient = object : TerminalViewClient {
-        override fun onScale(scale: Float): Float = scale.coerceIn(0.75f, 2.5f)
-
+        // The library reports pinch scale but leaves font-size changes to its host app.
+        override fun onScale(scale: Float): Float {
+            if (scale < 0.90f || scale > 1.10f) {
+                setFontSize(fontSize + if (scale > 1f) 1 else -1)
+                return 1f
+            }
+            return scale
+        }
         override fun onSingleTapUp(e: MotionEvent) {
             terminalView?.let { view ->
                 view.requestFocus()
                 inputMethodManager.showSoftInput(view, InputMethodManager.SHOW_IMPLICIT)
             }
         }
-
         override fun shouldBackButtonBeMappedToEscape(): Boolean = false
         override fun shouldEnforceCharBasedInput(): Boolean = true
         override fun shouldUseCtrlSpaceWorkaround(): Boolean = false
@@ -139,47 +119,39 @@ internal class TermuxTerminalViewModel(application: Application) : AndroidViewMo
         override fun readShiftKey(): Boolean = false
         override fun readFnKey(): Boolean = false
         override fun onCodePoint(codePoint: Int, ctrlDown: Boolean, session: TerminalSession): Boolean = false
-
         override fun onEmulatorSet() {
             status = "CONNECTED"
             terminalView?.setTerminalCursorBlinkerRate(600)
             terminalView?.setTerminalCursorBlinkerState(true, true)
         }
-
-        override fun logError(tag: String, message: String) {
-            Log.e(tag, message)
-        }
-
-        override fun logWarn(tag: String, message: String) {
-            Log.w(tag, message)
-        }
-
-        override fun logInfo(tag: String, message: String) {
-            Log.i(tag, message)
-        }
-
-        override fun logDebug(tag: String, message: String) {
-            Log.d(tag, message)
-        }
-
-        override fun logVerbose(tag: String, message: String) {
-            Log.v(tag, message)
-        }
-
+        override fun logError(tag: String, message: String) { Log.e(tag, message) }
+        override fun logWarn(tag: String, message: String) { Log.w(tag, message) }
+        override fun logInfo(tag: String, message: String) { Log.i(tag, message) }
+        override fun logDebug(tag: String, message: String) { Log.d(tag, message) }
+        override fun logVerbose(tag: String, message: String) { Log.v(tag, message) }
         override fun logStackTraceWithMessage(tag: String, message: String, e: Exception) {
             Log.e(tag, message, e)
         }
+        override fun logStackTrace(tag: String, e: Exception) { Log.e(tag, e.message, e) }
+    }
 
-        override fun logStackTrace(tag: String, e: Exception) {
-            Log.e(tag, e.message, e)
-        }
+    fun increaseFontSize() = setFontSize(fontSize + 1)
+    fun decreaseFontSize() = setFontSize(fontSize - 1)
+    fun resetFontSize() = setFontSize(DEFAULT_TERMINAL_FONT_SIZE)
+
+    private fun setFontSize(requestedSize: Int) {
+        val newSize = requestedSize.coerceIn(MIN_TERMINAL_FONT_SIZE, MAX_TERMINAL_FONT_SIZE)
+        if (newSize == fontSize) return
+        fontSize = newSize
+        preferences.edit().putInt("font_size", newSize).apply()
+        terminalView?.setTextSize(newSize)
     }
 
     fun attach(view: TerminalView) {
         if (terminalView === view) return
         terminalView = view
         view.setTerminalViewClient(viewClient)
-        view.setTextSize(12)
+        view.setTextSize(fontSize)
         view.setTypeface(Typeface.MONOSPACE)
         view.isFocusable = true
         view.isFocusableInTouchMode = true

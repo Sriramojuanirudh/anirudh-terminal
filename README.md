@@ -2,49 +2,35 @@
 
 **One Terminal. Every Developer. Infinite Possibilities.**
 
-An Android-first developer terminal by **Sriramoju Anirudh**, designed to bring a capable, extensible command-line development environment to Android devices.
+An Android-first developer terminal by **Sriramoju Anirudh**.
 
-## Project status
+## Current development status
 
-This repository is in the planning and foundation stage. No production terminal engine or installable APK is available yet. Features described below are goals, not claims of implemented functionality.
+The app integrates the Apache-2.0 Termux terminal-view and terminal-emulator libraries and launches Android's unprivileged `/system/bin/sh`. It includes terminal rendering, interactive input, scrollback, clipboard support, keyboard shortcuts, and adjustable font size.
 
-## Product principles
+This is a development build, not yet a production release. Physical-device testing and Play Console release preparation remain required.
 
-- Android-first, with phone usability treated as a core requirement.
-- Free and open-source components wherever practical; no mandatory paid subscriptions.
-- Local-first execution: commands and files remain on the device unless the user explicitly configures a remote connection.
-- Transparent permissions and explicit consent for network, storage, and remote access.
-- Security before convenience: no hidden command execution, secret collection, or automatic privilege escalation.
-- Modular architecture so terminal, shell environment, integrations, and optional AI assistance can evolve independently.
+## Current features
+- Android-first Kotlin and Jetpack Compose interface.
+- Local shell under the app's normal Android UID; no root access.
+- Terminal font zoom by pinch gesture and A− / A+ controls.
+- Persistent font-size preference.
+- Terminal resizing when font size or available viewport changes.
+- Terminal keyboard shortcuts, copy/paste, and scrollback.
 
-## Planned capabilities
+## Platform
+- Minimum Android API: 26.
+- Compile SDK / target SDK: 36.
+- Application ID: `com.anirudh.terminal`.
 
-- Terminal emulator with ANSI/VT-compatible rendering, keyboard support, copy/paste, and session management.
-- Shell/environment integration, subject to Android platform constraints and licensing review.
-- Developer utilities such as Git, Python, Node.js, and SSH where compatible.
-- File browsing, command history, searchable output, themes, and beginner-friendly explanations.
-- Optional diagnostics and integrations that do not make paid services a requirement.
+## Build validation
+GitHub Actions builds a debug APK and an unsigned release Android App Bundle. The unsigned AAB is for build validation only; it must be signed through the publisher-controlled Play App Signing workflow before Play Console upload.
 
-## Proposed technology direction
-
-- Kotlin and Jetpack Compose for the Android application.
-- A mature terminal-emulation implementation rather than a home-grown terminal protocol parser.
-- A carefully isolated process/PTY layer, selected after an Android feasibility and security review.
-- Gradle-based builds and automated checks.
-
-The final dependency choices will be recorded with their licenses and compatibility evidence before integration.
-
-## Repository map
-
-- `docs/PRODUCT_SPEC.md` — product scope and acceptance criteria.
-- `docs/ARCHITECTURE.md` — proposed component boundaries and data flow.
-- `docs/ROADMAP.md` — phased delivery plan and risks.
-- `docs/SECURITY.md` — security principles and threat considerations.
+## Security and privacy
+The shell is fixed to `/system/bin/sh`, runs without root, and uses the app sandbox. No telemetry or shell-history upload is implemented. Review the current manifest and privacy disclosures before release.
 
 ## Publisher
-
 **Sriramoju Anirudh**
 
-## License
-
-No repository-wide open-source license has been selected yet. Until a license is added, all rights remain with the copyright holder. Third-party components will retain their own licenses.
+## Third-party notices
+See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and [LICENSES/Apache-2.0.txt](LICENSES/Apache-2.0.txt).

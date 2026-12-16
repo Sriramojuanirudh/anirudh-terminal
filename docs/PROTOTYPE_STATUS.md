@@ -1,38 +1,37 @@
-# Prototype 0.2.0 status
+# Prototype 0.3.0 status
 
 ## Implemented in source
 - Kotlin and Jetpack Compose Android application.
-- Native C++ PTY backend built through Android NDK and CMake.
-- PTY child process configured to launch Android's `/system/bin/sh -i` without root.
-- JNI operations for session start, byte input/output, terminal resize, signal delivery, and close.
-- Compose viewport estimates terminal rows and columns and forwards resize updates to the PTY.
-- Kotlin session wrapper with error reporting and idempotent close.
-- Compose screen connected to the PTY: background output reader, command input, send action, and Ctrl+C control.
-- Per-session native I/O locking so a bounded output poll does not hold the global session registry lock.
-- Opaque monotonic session handles to avoid stale calls accidentally targeting a reused file descriptor.
-- Stateful UTF-8 decoding across PTY read boundaries.
-- GitHub Actions workflow configured to install Android NDK and CMake.
+- Termux Apache-2.0 terminal-view and terminal-emulator 0.118.0 integration.
+- Local unprivileged /system/bin/sh session.
+- ANSI/VT rendering, scrollback, selection, clipboard, and IME support from the terminal engine.
+- Persistent terminal font size with pinch-to-zoom and visible A− / A+ / reset controls.
+- Terminal grid recalculation when the font size or viewport changes.
+- Android 16 compileSdk and targetSdk configuration.
+- CI builds a debug APK and an unsigned release AAB for validation.
 
-## Verification
-- The previous demo-only build passed in GitHub Actions (run 49294460277).
-- Native-enabled GitHub Actions build passed for commit `f10b4ec707f30b82efb6503e86f682b3f9b272b7` (run 49298260155); a follow-up build for the UTF-8 decoder and later cleanup changes is still running.
-- The PTY is connected in application source, but successful process startup and interactive behavior have not yet been verified on a physical Android device.
-- Terminal output is currently displayed as decoded text. A full ANSI/VT terminal renderer, multi-session UI are not implemented yet.
+## Verification status
+- Previous Android CI build passed for commit 8af99f2645902739c21dcb6a9df4c0db57529203.
+- Zoom changes in this revision require a successful CI build and physical-device verification.
+- The PTY engine has not yet been conclusively verified on a physical Android device.
+- The release AAB is unsigned and is not upload-ready for Play Console.
 
-## Security boundaries
-- Shell is fixed to `/system/bin/sh`; no user-supplied executable path.
-- Child process runs with the app's normal Android UID and SELinux restrictions.
-- No root, `su`, privileged service, or extra network/storage permission is requested.
-- Session output is held in a bounded in-memory UI buffer and is not persisted.
-
-## Physical-device smoke test required
+## Required device tests
 1. Install the debug APK on a non-rooted Android device.
-2. Confirm the shell status changes to CONNECTED and the interactive prompt appears.
-3. Run `echo ANIRUDH_PTY_OK`, `pwd`, and `id`; verify live output.
-4. Run `sleep 20`, tap CTRL+C, and verify the foreground process is interrupted.
-5. Send a Unicode string and verify it is not corrupted.
-6. Close the app and confirm the shell process exits; reopen and verify a fresh session starts.
-7. Repeat with rapid input and output to check for hangs or cross-session leakage.
+2. Confirm the selected ANIRUDH TERMINAL portrait is displayed by the launcher.
+3. Pinch outward and inward; confirm terminal text visibly changes size.
+4. Use A−, A+, and RESET; confirm the size persists after restart.
+5. Run `printf 'ANIRUDH_TERMINAL_DEVICE_OK\\n'`, `pwd`, and `id`.
+6. Run `sleep 20`, tap CTRL+C, and verify interruption.
+7. Enter Unicode text and verify it is not corrupted.
+8. Open the keyboard and confirm the terminal viewport resizes without hiding controls.
+9. Rotate, background, and resume the app; verify session behavior.
+10. Close the app and confirm the shell process exits safely.
 
-## Known limitations
-This is an early PTY-backed shell prototype, not yet a complete terminal emulator or production developer environment. ANSI/VT control sequences are not interpreted by a terminal renderer; multi-session management and full terminal cell/cursor rendering remain future work. PTY resize is wired to an estimated viewport grid but still needs device validation. Device-level tests are still mandatory.
+## Release blockers
+- Physical-device and Android 16 behavior verification.
+- Resolve the upstream TerminalSession non-SDK FileDescriptor reflection risk.
+- Complete dependency/license and security review.
+- Publish a privacy policy and complete Play Console Data safety and content-rating declarations.
+- Prepare publisher-controlled signing and Play App Signing.
+- Create store listing assets and complete Play Console account/testing requirements.

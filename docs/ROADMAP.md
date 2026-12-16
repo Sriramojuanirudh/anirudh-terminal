@@ -1,67 +1,32 @@
 # Engineering Roadmap
 
-This roadmap is a sequence of gates, not a promise of unattended completion dates.
+The goal is a reliable Google Play release. Each phase has an evidence-based exit gate.
 
-## Phase 0 — Foundation
-- [x] Create standalone repository.
-- [x] Add initial product specification.
-- [x] Document proposed architecture and platform constraints.
-- [ ] Add security and contribution guidance.
-- [ ] Verify dependency and license candidates.
+## Phase 1 — Core terminal experience
+- [x] Integrate the Apache-2.0 Termux terminal view and emulator.
+- [x] Add local unprivileged Android shell.
+- [x] Add pinch-to-zoom and persistent font-size controls in source.
+- [ ] Verify shell startup, output, Unicode, clipboard, and resize on physical devices.
+- [ ] Resolve the terminal library's non-SDK FileDescriptor reflection risk.
 
-## Phase 1 — Feasibility prototype
-- [ ] Select and license-review terminal emulator candidate.
-- [ ] Build minimal Android app shell.
-- [ ] Prove process/PTY input-output on a physical Android device.
-- [ ] Validate Unicode, ANSI output, resize, cancellation, and lifecycle.
-- [ ] Record supported Android versions and limitations.
+## Phase 2 — Mobile usability and reliability
+- [ ] Verify keyboard resizing, IME behavior, portrait and landscape layouts.
+- [ ] Add robust session recovery and explicit session close behavior.
+- [ ] Add accessibility, tap-target, and contrast review.
+- [ ] Add tests for zoom bounds, persistence, and lifecycle.
 
-**Exit gate:** A reproducible prototype runs a real interactive shell session on a physical device.
+## Phase 3 — Security and compliance
+- [ ] Review every runtime permission and exported component.
+- [ ] Complete dependency inventory and license audit.
+- [ ] Review terminal escape-sequence and clipboard safety.
+- [ ] Publish a privacy policy and prepare Play Console Data safety and content-rating disclosures.
 
-## Phase 2 — MVP terminal
-- [ ] Session manager and terminal UI.
-- [ ] Keyboard toolbar, copy/paste, history, and scrollback.
-- [ ] File browser with scoped access.
-- [ ] Themes, accessibility, and settings.
-- [ ] Automated unit and instrumentation tests.
+## Phase 4 — Release engineering
+- [ ] Build reproducible release AAB with versioning.
+- [ ] Configure Play App Signing using publisher-controlled credentials.
+- [ ] Complete Play Console app setup, store listing, screenshots, and policy declarations.
+- [ ] Complete internal/closed testing required by the Play Console account.
+- [ ] Submit production access and app review.
 
-**Exit gate:** Core acceptance criteria in PRODUCT_SPEC.md pass.
-
-## Phase 3 — Developer tools
-- [ ] Git integration.
-- [ ] Python runtime strategy.
-- [ ] Node.js runtime strategy.
-- [ ] SSH integration.
-- [ ] Per-tool installation and compatibility checks.
-
-**Exit gate:** Each advertised integration has reproducible installation and device test evidence.
-
-## Phase 4 — Reliability and security
-- [ ] Lifecycle and low-memory tests.
-- [ ] Permission and storage review.
-- [ ] Dependency/license audit.
-- [ ] Fuzz and malformed terminal-sequence tests.
-- [ ] Performance and battery profiling.
-
-## Phase 5 — Optional advanced features
-- [ ] Optional diagnostics and AI explanations.
-- [ ] Plugin API and capability model.
-- [ ] Remote development enhancements.
-- [ ] Split panes and advanced workspace layouts.
-
-## Phase 6 — Release
-- [ ] Reproducible release build.
-- [ ] Physical-device test matrix.
-- [ ] Privacy policy and store disclosures if required.
-- [ ] Signing and release process controlled by publisher.
-- [ ] User acceptance testing and release notes.
-
-## Risk register
-
-| Risk | Impact | Mitigation |
-|---|---|---|
-| PTY/process restrictions | Core terminal may not work as expected | Prototype before UI expansion |
-| Terminal emulator license incompatibility | Legal/release blocker | Review license and notices before integration |
-| Runtime size and ABI differences | Installation and compatibility failures | Test supported ABIs and minimize bundled tools |
-| Android background limits | Long-running sessions may be interrupted | Define lifecycle behavior and foreground-service policy only where justified |
-| Scope expansion | Delayed usable MVP | Protect MVP scope; defer plugins and AI |
+## Deferred scope
+Bundled Python, Node.js, Git, SSH, package management, multi-session workspaces, plugins, and AI features are deferred until the core shell is stable and secure. Do not advertise integrations until packaged and device-tested.
