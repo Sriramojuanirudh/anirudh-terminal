@@ -20,14 +20,22 @@ def inspect_manifest(path: Path) -> None:
     except (ET.ParseError, OSError) as exc:
         fail(f"cannot parse {path}: {exc}")
 
-    permissions = [
-        node.tag.rsplit("}", 1)[-1]
-        for node in root
+    permission_nodes = [
+        node for node in root
         if node.tag in {"uses-permission", "uses-permission-sdk-23",
-                        "uses-permission-sdk-m", "uses-permission-sdk-23"}
+                        "uses-permission-sdk-m", "uses-permission-sdk-28"}
     ]
-    if permissions:
-        fail(f"{path.relative_to(ROOT)} declares permissions: {', '.join(permissions)}; review and explicitly approve each one")
+    if permission_nodes:
+        details = []
+        for node in permission_nodes:
+            name = node.get(ANDROID + "name", "<unnamed>")
+            max_sdk = node.get(ANDROID + "maxSdkVersion")
+            suffix = f" (maxSdkVersion={max_sdk})" if max_sdk else ""
+            details.append(f"{name}{suffix}")
+        fail(
+            f"{path.relative_to(ROOT)} declares permissions: {', '.join(details)}; "
+            "inspect the dependency that contributed each permission before approving or removing it"
+        )
 
     application = root.find("application")
     if application is None:
