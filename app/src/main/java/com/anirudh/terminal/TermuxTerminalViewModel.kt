@@ -95,7 +95,7 @@ internal class TermuxTerminalViewModel(application: Application) : AndroidViewMo
         // The library reports pinch scale but leaves font-size changes to its host app.
         override fun onScale(scale: Float): Float {
             if (scale < 0.90f || scale > 1.10f) {
-                setFontSize(fontSize + if (scale > 1f) 1 else -1)
+                updateFontSize(fontSize + if (scale > 1f) 1 else -1)
                 return 1f
             }
             return scale
@@ -135,11 +135,11 @@ internal class TermuxTerminalViewModel(application: Application) : AndroidViewMo
         override fun logStackTrace(tag: String, e: Exception) { Log.e(tag, e.message, e) }
     }
 
-    fun increaseFontSize() = setFontSize(fontSize + 1)
-    fun decreaseFontSize() = setFontSize(fontSize - 1)
-    fun resetFontSize() = setFontSize(DEFAULT_TERMINAL_FONT_SIZE)
+    fun increaseFontSize() = updateFontSize(fontSize + 1)
+    fun decreaseFontSize() = updateFontSize(fontSize - 1)
+    fun reupdateFontSize() = updateFontSize(DEFAULT_TERMINAL_FONT_SIZE)
 
-    private fun setFontSize(requestedSize: Int) {
+    private fun updateFontSize(requestedSize: Int) {
         val newSize = requestedSize.coerceIn(MIN_TERMINAL_FONT_SIZE, MAX_TERMINAL_FONT_SIZE)
         if (newSize == fontSize) return
         fontSize = newSize
