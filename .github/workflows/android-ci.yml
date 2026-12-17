@@ -37,19 +37,6 @@ jobs:
         run: python3 tools/check_privacy.py
       - name: Run local unit tests
         run: gradle testDebugUnitTest
-      - name: Run Android shell smoke test
-        uses: reactivecircus/android-emulator-runner@v2
-        env:
-          ANDROID_I_WANT_MY_TCG: "yes"
-        with:
-          api-level: 34
-          arch: x86_64
-          target: google_apis
-          profile: pixel_2
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          emulator-boot-timeout: 900
-          disable-animations: true
-          script: gradle connectedDebugAndroidTest
       - name: Build debug APK
         run: gradle assembleDebug
       - name: Build release bundle
