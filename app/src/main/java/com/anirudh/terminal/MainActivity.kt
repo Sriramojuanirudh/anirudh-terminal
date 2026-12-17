@@ -95,7 +95,7 @@ private fun TerminalHome(model: TermuxTerminalViewModel = viewModel()) {
                 }
             }
             if (selectedTab == 0) {
-                TerminalPanel(model)
+                TerminalPanel(model, Modifier.weight(1f))
             } else {
                 androidx.compose.foundation.lazy.LazyColumn(
                     modifier = Modifier.fillMaxSize(),
@@ -122,7 +122,7 @@ private fun TerminalHome(model: TermuxTerminalViewModel = viewModel()) {
 }
 
 @Composable
-private fun TerminalPanel(model: TermuxTerminalViewModel) {
+private fun TerminalPanel(model: TermuxTerminalViewModel, terminalAreaModifier: Modifier) {
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         StatusChip("DEVICE", "ANDROID")
@@ -147,7 +147,7 @@ private fun TerminalPanel(model: TermuxTerminalViewModel) {
         }
     }
     Surface(color = Color.Black, shape = RoundedCornerShape(12.dp),
-        modifier = Modifier.weight(1f).fillMaxWidth()) {
+        modifier = terminalAreaModifier.fillMaxWidth()) {
         AndroidView(
             modifier = Modifier.fillMaxSize(),
             factory = { context -> TerminalView(context, null).also(model::attach) },
@@ -169,6 +169,7 @@ private fun TerminalPanel(model: TermuxTerminalViewModel) {
     Text("Pinch to zoom • Android local shell • No root access", color = Muted, fontSize = 10.sp)
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AgentBottomSheet(onDismiss: () -> Unit, connected: Boolean, onRunExample: (String) -> Unit) {
     var selected by remember { mutableStateOf<AgentExample?>(null) }
