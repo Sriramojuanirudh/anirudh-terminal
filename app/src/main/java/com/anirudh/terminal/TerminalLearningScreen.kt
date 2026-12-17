@@ -68,7 +68,7 @@ internal fun TerminalLearningScreen() {
     }
     val progress = completed.size.toFloat() / lessons.size.toFloat()
 
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(bottom = 16.dp)) {
+    Column(modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("TERMINAL LEARNING PATH", color = Color(0xFF65E6A5), fontSize = 11.sp, letterSpacing = 1.5.sp)
         Text("Start from zero. Build real skills.", style = MaterialTheme.typography.headlineSmall, color = Color.White)
         Text("Short lessons, safe examples and practice tasks. You do not need previous programming experience.",
