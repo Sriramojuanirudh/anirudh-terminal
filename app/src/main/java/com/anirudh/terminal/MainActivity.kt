@@ -156,6 +156,8 @@ private fun TerminalHome(profile: LocalUserProfile, model: TermuxTerminalViewMod
                     icon = { Text("⌘", fontSize = 18.sp) }, label = { Text("Terminal") })
                 NavigationBarItem(selected = selectedTab == 1, onClick = { selectedTab = 1 },
                     icon = { Text("▤", fontSize = 18.sp) }, label = { Text("Learn") })
+                NavigationBarItem(selected = selectedTab == 2, onClick = { selectedTab = 2 },
+                    icon = { Text("▣", fontSize = 18.sp) }, label = { Text("Projects") })
             }
         }
     ) { innerPadding ->
@@ -179,12 +181,14 @@ private fun TerminalHome(profile: LocalUserProfile, model: TermuxTerminalViewMod
             }
             if (selectedTab == 0) {
                 TerminalPanel(model, Modifier.weight(1f))
-            } else {
+            } else if (selectedTab == 1) {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     contentPadding = PaddingValues(bottom = 88.dp)
                 ) { item { TerminalLearningScreen(profile.id, onEnableNotifications = enableNotifications) } }
+            } else {
+                ProjectWorkspaceScreen()
             }
         }
     }
