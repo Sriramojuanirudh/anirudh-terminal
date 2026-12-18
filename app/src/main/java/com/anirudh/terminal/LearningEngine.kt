@@ -30,11 +30,14 @@ internal data class LearningModuleSnapshot(
         get() = if (attempts == 0) null else ((correctAnswers + 1) * 100) / (attempts + 2)
 
     val masteryLabel: String
-        get() = when {
-            attempts < MIN_MASTERY_ATTEMPTS -> "BUILDING EVIDENCE"
-            masteryPercent != null && masteryPercent >= MASTERY_THRESHOLD && correctStreak >= 2 -> "MASTERED"
-            masteryPercent != null && masteryPercent < REMEDIATION_THRESHOLD -> "NEEDS PRACTICE"
-            else -> "DEVELOPING"
+        get() {
+            val mastery = masteryPercent
+            return when {
+                attempts < MIN_MASTERY_ATTEMPTS -> "BUILDING EVIDENCE"
+                mastery != null && mastery >= MASTERY_THRESHOLD && correctStreak >= 2 -> "MASTERED"
+                mastery != null && mastery < REMEDIATION_THRESHOLD -> "NEEDS PRACTICE"
+                else -> "DEVELOPING"
+            }
         }
 }
 
