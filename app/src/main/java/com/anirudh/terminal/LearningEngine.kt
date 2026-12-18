@@ -116,7 +116,4 @@ internal object LearningEngine {
         )
     }
 
-    private const val MIN_MASTERY_ATTEMPTS = 5
-    private const val MASTERY_THRESHOLD = 80
-    private const val REMEDIATION_THRESHOLD = 60
 }
