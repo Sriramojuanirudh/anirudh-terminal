@@ -17,7 +17,9 @@ The examples are educational and must clearly distinguish Linux, macOS, Windows 
 ## 2. Student Coach agent
 
 ### Current implementation
-The offline coach recommends an uncompleted module and prioritizes completed lessons whose review time has arrived. Per-profile assessment history is stored locally in app-private SharedPreferences. Each submitted answer records attempts, correct answers, current correct streak, last-attempt time and next-review time. Incorrect answers schedule review after 10 minutes; correct streaks schedule 1, 3 and then 7 days. The UI displays attempt count, accuracy and streak, and reveals the explanation only after submission. No learning history is uploaded and no remote AI model is used.
+The offline coach uses a pure Kotlin domain engine (`LearningEngine`) separated from Compose UI. It selects due reviews first (oldest due first), then weak areas with enough evidence, then the next incomplete module; after course completion it recommends consolidation. The engine uses a smoothed mastery estimate and requires a minimum attempt sample plus repeated correct answers before labelling a module mastered. Recommendation logic is deterministic and has instrumentation tests for empty curricula, review priority, stable ordering, remediation, next-module selection and consolidation.
+
+Per-profile assessment history is stored locally in app-private SharedPreferences. Each submitted answer records attempts, correct answers, current correct streak, last-attempt time and next-review time. Incorrect answers schedule review after 10 minutes; correct streaks schedule 1, 3 and then 7 days. The UI displays attempt count, accuracy, streak and a cautious mastery label, and reveals the explanation only after submission. No learning history is uploaded and no remote AI model is used.
 
 ### Remaining iterations
 1. Add topic tags and mastery scores, with minimum sample sizes to avoid misleading percentages.
