@@ -18,6 +18,7 @@ import com.termux.terminal.TerminalSessionClient
 import com.termux.view.TerminalView
 import com.termux.view.TerminalViewClient
 import java.nio.charset.StandardCharsets
+import java.io.File
 
 private const val MIN_TERMINAL_FONT_SIZE = 8
 private const val MAX_TERMINAL_FONT_SIZE = 32
@@ -25,6 +26,7 @@ private const val DEFAULT_TERMINAL_FONT_SIZE = 14
 
 internal class TermuxTerminalViewModel(application: Application) : AndroidViewModel(application) {
     private val preferences = application.getSharedPreferences("terminal_preferences", Context.MODE_PRIVATE)
+    private val workspaceDirectory = File(application.filesDir, "projects").apply { if (!exists()) mkdirs() }
 
     var status by mutableStateOf("STARTING")
         private set
@@ -79,7 +81,7 @@ internal class TermuxTerminalViewModel(application: Application) : AndroidViewMo
 
     val session = TerminalSession(
         "/system/bin/sh",
-        application.filesDir.absolutePath,
+        workspaceDirectory.absolutePath,
         arrayOf("-i"),
         arrayOf(
             "TERM=xterm-256color",
