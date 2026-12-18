@@ -26,7 +26,12 @@ private const val DEFAULT_TERMINAL_FONT_SIZE = 14
 
 internal class TermuxTerminalViewModel(application: Application) : AndroidViewModel(application) {
     private val preferences = application.getSharedPreferences("terminal_preferences", Context.MODE_PRIVATE)
-    private val workspaceDirectory = File(application.filesDir, "projects").apply { if (!exists()) mkdirs() }
+    private val workspaceDirectory = File(application.filesDir, "projects")
+    private val shellEnvironment = TerminalEnvironment(
+        homeDirectory = application.filesDir,
+        workspaceDirectory = workspaceDirectory,
+        cacheDirectory = application.cacheDir
+    ).create()
 
     var status by mutableStateOf("STARTING")
         private set
@@ -83,12 +88,7 @@ internal class TermuxTerminalViewModel(application: Application) : AndroidViewMo
         "/system/bin/sh",
         workspaceDirectory.absolutePath,
         arrayOf("-i"),
-        arrayOf(
-            "TERM=xterm-256color",
-            "COLORTERM=truecolor",
-            "HOME=${application.filesDir.absolutePath}",
-            "PATH=/system/bin:/system/xbin"
-        ),
+        shellEnvironment,
         2000,
         sessionClient
     )

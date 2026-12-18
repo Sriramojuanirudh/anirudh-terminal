@@ -41,12 +41,8 @@ jobs:
           gradle :app:dependencies --configuration debugRuntimeClasspath > build/privacy-dependencies.txt
       - name: Enforce privacy baseline
         run: python3 tools/check_privacy.py
-      - name: Run local unit tests
-        run: gradle testDebugUnitTest
-      - name: Build debug APK
-        run: gradle assembleDebug
-      - name: Build release bundle
-        run: gradle bundleRelease
+      - name: Run unit tests and build APK and release bundle
+        run: gradle testDebugUnitTest assembleDebug bundleRelease
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
