@@ -47,7 +47,11 @@ internal object TerminalNotifications {
             CHANNEL_ACHIEVEMENTS,
             badge.id.hashCode(),
             "Achievement unlocked: ${badge.title}",
-            "${badge.description}. You completed every assessment in this stage."
+            if (badge.id == "course_complete") {
+                "${badge.description}. You completed the entire 60-module curriculum."
+            } else {
+                "${badge.description}. You passed every assessment in this stage."
+            }
         )
     }
 }
