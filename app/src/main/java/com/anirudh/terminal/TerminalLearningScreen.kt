@@ -143,7 +143,7 @@ private val lessons = listOf(
 )
 
 @Composable
-internal fun TerminalLearningScreen(profileId: String) {
+internal fun TerminalLearningScreen(profileId: String, onEnableNotifications: () -> Unit = {}) {
     val context = LocalContext.current
     val prefs = remember(profileId) {
         context.getSharedPreferences("terminal_learning_$profileId", android.content.Context.MODE_PRIVATE)
@@ -163,6 +163,9 @@ internal fun TerminalLearningScreen(profileId: String) {
     val answers = remember { mutableStateMapOf<String, Int>() }
     val submitted = remember { mutableStateMapOf<String, Boolean>() }
     val assessmentStore = remember(profileId) { LessonAssessmentStore(context, profileId) }
+    val badgeStore = remember(profileId) { AchievementBadgeStore(context, profileId) }
+    remember(profileId) { badgeStore.sync(completed.toSet()) }
+    val stageProgress = badgeStore.progress(completed.toSet())
     val assessmentStats = remember(profileId) {
         mutableStateMapOf<String, LessonAssessmentStats>().apply {
             putAll(assessmentStore.allStats(lessons.map { it.id }))
@@ -191,13 +194,6 @@ internal fun TerminalLearningScreen(profileId: String) {
     val xp = completed.size * 50
     val learnerLevel = (xp / 150) + 1
     val xpIntoLevel = xp % 150
-    val earnedBadges = buildList {
-        if (completed.size >= 1) add("FIRST COMMAND")
-        if (completed.size >= 4) add("COMMAND EXPLORER")
-        if (completed.size >= 8) add("SHELL NAVIGATOR")
-        if (completed.size >= 12) add("DEBUG DETECTIVE")
-        if (completed.size == lessons.size) add("TERMINAL MASTER")
-    }
 
     Column(Modifier.fillMaxWidth().padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("TERMINAL QUEST", color = Color(0xFF65E6A5), fontSize = 11.sp, letterSpacing = 1.5.sp)
@@ -235,21 +231,26 @@ internal fun TerminalLearningScreen(profileId: String) {
                     color = Color(0xFFFFC857), trackColor = Color(0xFF26364A))
                 Text("$xpIntoLevel / 150 XP to next level • +50 XP per completed module",
                     color = Color(0xFFB6C4D5), fontSize = 11.sp)
-                if (earnedBadges.isNotEmpty()) {
-                    Text("ACHIEVEMENTS", color = Color(0xFFFFC857), fontSize = 10.sp, letterSpacing = 1.sp)
-                    earnedBadges.chunked(2).forEach { rowBadges ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            rowBadges.forEach { badge ->
-                                Surface(color = Color(0xFF26364A), shape = MaterialTheme.shapes.small) {
-                                    Text("★ $badge", color = Color(0xFFFFD779), fontSize = 9.sp,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp))
-                                }
-                            }
+                Text("12 STAGE ACHIEVEMENTS", color = Color(0xFFFFC857), fontSize = 10.sp, letterSpacing = 1.sp)
+                Text("Pass all five module assessments in a stage to earn its permanent badge.", color = Color(0xFFB6C4D5), fontSize = 11.sp)
+                OutlinedButton(onClick = onEnableNotifications, modifier = Modifier.fillMaxWidth()) {
+                    Text("ENABLE ACHIEVEMENT & WEEKLY TEST ALERTS", color = Color(0xFF65E6A5))
+                }
+                stageProgress.forEach { stage ->
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text((if (stage.isEarned) "★ " else "○ ") + stage.badge.title,
+                                color = if (stage.isEarned) Color(0xFFFFD779) else Color(0xFFD5DFEA), fontSize = 11.sp)
+                            Text(if (stage.isEarned) "EARNED" else "${stage.completedModules}/${stage.totalModules}",
+                                color = if (stage.isEarned) Color(0xFF65E6A5) else Color(0xFF91A3B8), fontSize = 10.sp)
                         }
+                        LinearProgressIndicator(
+                            progress = { stage.completedModules.toFloat() / stage.totalModules.toFloat() },
+                            modifier = Modifier.fillMaxWidth().height(4.dp),
+                            color = if (stage.isEarned) Color(0xFFFFC857) else Color(0xFF65E6A5),
+                            trackColor = Color(0xFF26364A)
+                        )
                     }
-                } else {
-                    Text("Your first achievement is waiting. Complete your first mission.",
-                        color = Color(0xFFB6C4D5), fontSize = 11.sp)
                 }
             }
         }
@@ -328,6 +329,7 @@ internal fun TerminalLearningScreen(profileId: String) {
                                     if (correct && !done) {
                                         completed.add(item.id)
                                         prefs.edit().putStringSet("completed_lessons", completed.toSet()).apply()
+                                        badgeStore.sync(completed.toSet()).forEach { TerminalNotifications.showBadge(context, it) }
                                     }
                                 }
                             },
