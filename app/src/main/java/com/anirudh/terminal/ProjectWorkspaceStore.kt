@@ -27,6 +27,11 @@ internal class ProjectWorkspaceStore(rootDirectory: File) {
 
     fun rootPath(): String = root.absolutePath
 
+    fun listProjects(): List<String> = (root.listFiles() ?: emptyArray())
+        .filter { it.isDirectory && isInside(root, it.canonicalFile) && PROJECT_NAME.matches(it.name) }
+        .map { it.name }
+        .sortedBy { it.lowercase() }
+
     fun createProject(name: String): File {
         validateName(name)
         val project = resolve(name)
