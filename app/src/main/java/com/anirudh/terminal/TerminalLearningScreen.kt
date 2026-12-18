@@ -104,8 +104,20 @@ internal fun TerminalLearningScreen(profileId: String) {
     } }
     val expanded = remember { mutableStateListOf("01") }
     val answers = remember { mutableStateMapOf<String, Int>() }
+    val submitted = remember { mutableStateMapOf<String, Boolean>() }
+    val assessmentStore = remember(profileId) { LessonAssessmentStore(context, profileId) }
+    val assessmentStats = remember(profileId) {
+        mutableStateMapOf<String, LessonAssessmentStats>().apply {
+            putAll(assessmentStore.allStats(lessons.map { it.id }))
+        }
+    }
+    val dueReview = lessons.firstOrNull {
+        it.id in completed &&
+            (assessmentStats[it.id]?.attempts ?: 0) > 0 &&
+            (assessmentStats[it.id]?.nextReviewAt ?: Long.MAX_VALUE) <= System.currentTimeMillis()
+    }
     val progress = completed.size.toFloat() / lessons.size.toFloat()
-    val nextMission = lessons.firstOrNull { it.id !in completed }
+    val nextMission = dueReview ?: lessons.firstOrNull { it.id !in completed }
     val xp = completed.size * 50
     val learnerLevel = (xp / 150) + 1
     val xpIntoLevel = xp % 150
@@ -126,7 +138,7 @@ internal fun TerminalLearningScreen(profileId: String) {
             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("STUDENT COACH • OFFLINE", color = Color(0xFFFFD779), fontSize = 10.sp, letterSpacing = 1.sp)
                 Text(
-                    if (nextMission != null) "Recommended next mission: ${nextMission.title}" else "All current missions completed. Revise and practise again.",
+                    if (nextMission != null) (if (dueReview != null) "Review due: ${nextMission.title}" else "Recommended next mission: ${nextMission.title}") else "All current missions completed. Revise and practise again.",
                     color = Color.White, style = MaterialTheme.typography.titleMedium
                 )
                 Text(
@@ -207,27 +219,51 @@ internal fun TerminalLearningScreen(profileId: String) {
                         Text("KNOWLEDGE CHECK", color = Color(0xFF65E6A5), fontSize = 10.sp)
                         Text(item.question, color = Color.White)
                         item.options.forEachIndexed { index, option ->
-                            OutlinedButton(onClick = { answers[item.id] = index }, modifier = Modifier.fillMaxWidth()) {
-                                Text((if (answers[item.id] == index) "●  " else "○  ") + option, modifier = Modifier.fillMaxWidth())
+                            OutlinedButton(
+                                onClick = {
+                                    answers[item.id] = index
+                                    submitted[item.id] = false
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text((if (answers[item.id] == index) "●  " else "○  ") + option,
+                                    modifier = Modifier.fillMaxWidth())
                             }
                         }
                         val answer = answers[item.id]
-                        if (answer != null) {
+                        val wasSubmitted = submitted[item.id] == true
+                        val stats = assessmentStats[item.id] ?: LessonAssessmentStats()
+                        if (wasSubmitted && answer != null) {
                             val correct = answer == item.correct
-                            Text(if (correct) "Correct. Module passed." else "Not quite. Review the lesson and try again.",
-                                color = if (correct) Color(0xFF65E6A5) else Color(0xFFFFC078))
-                            if (correct) Text(item.reason, color = Color(0xFFB6C4D5), style = MaterialTheme.typography.bodySmall)
+                            Text(
+                                if (correct) "Correct. ${if (done) "Knowledge check passed again." else "Mission completed."}"
+                                else "Not quite. Review the explanation, choose again and resubmit.",
+                                color = if (correct) Color(0xFF65E6A5) else Color(0xFFFFC078)
+                            )
+                            Text(item.reason, color = Color(0xFFB6C4D5), style = MaterialTheme.typography.bodySmall)
                         }
-                        Button(onClick = {
-                            if (answer == item.correct && !done) {
-                                completed.add(item.id)
-                                prefs.edit().putStringSet("completed_lessons", completed.toSet()).apply()
-                            } else if (done) {
-                                completed.remove(item.id)
-                                prefs.edit().putStringSet("completed_lessons", completed.toSet()).apply()
-                            }
-                        }, enabled = answer == item.correct || done, modifier = Modifier.fillMaxWidth()) {
-                            Text(if (done) "RESET MISSION" else "CLAIM 50 XP")
+                        if (stats.attempts > 0) {
+                            Text(
+                                "Attempts: ${stats.attempts} • Accuracy: ${stats.accuracyPercent}% • Correct streak: ${stats.streak}",
+                                color = Color(0xFF91A3B8), fontSize = 10.sp
+                            )
+                        }
+                        Button(
+                            onClick = {
+                                if (answer != null) {
+                                    val correct = answer == item.correct
+                                    assessmentStats[item.id] = assessmentStore.recordAnswer(item.id, correct)
+                                    submitted[item.id] = true
+                                    if (correct && !done) {
+                                        completed.add(item.id)
+                                        prefs.edit().putStringSet("completed_lessons", completed.toSet()).apply()
+                                    }
+                                }
+                            },
+                            enabled = answer != null && !wasSubmitted,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(if (done) "CHECK KNOWLEDGE AGAIN" else "SUBMIT ANSWER")
                         }
                     }
                 }
