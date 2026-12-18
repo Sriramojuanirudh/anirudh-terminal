@@ -170,8 +170,14 @@ private fun TerminalHome(profile: LocalUserProfile, model: TermuxTerminalViewMod
                 horizontalArrangement = Arrangement.SpaceBetween) {
                 Column {
                     Text("ANIRUDH TERMINAL", color = Color.White, fontSize = 19.sp, letterSpacing = 1.sp)
-                    Text(if (selectedTab == 0) "ANDROID DEVELOPER ENVIRONMENT" else "BEGINNER TO ADVANCED",
-                        color = Green, fontSize = 9.sp, letterSpacing = 1.2.sp)
+                    Text(
+                        when (selectedTab) {
+                            0 -> "ANDROID DEVELOPER ENVIRONMENT"
+                            1 -> "BEGINNER TO ADVANCED"
+                            else -> "LOCAL PROJECT WORKSPACE"
+                        },
+                        color = Green, fontSize = 9.sp, letterSpacing = 1.2.sp
+                    )
                 }
                 Surface(color = Panel, shape = RoundedCornerShape(50)) {
                     Text("@${profile.username}",
