@@ -54,17 +54,12 @@ internal class AchievementBadgeStore(context: Context, profileId: String) {
 
     /** Returns only badges newly earned by this call. */
     fun sync(completedModuleIds: Set<String>, now: Long = System.currentTimeMillis()): List<LearningStageBadge> {
-        val newlyEarned = mutableListOf<LearningStageBadge>()
-        val editor = prefs.edit()
-        (STAGES + COURSE_COMPLETION).forEach { badge ->
-            val key = key(badge.id)
-            val alreadyEarned = prefs.getLong(key, 0L) > 0L
-            if (!alreadyEarned && badge.moduleIds.all { it in completedModuleIds }) {
-                editor.putLong(key, now)
-                newlyEarned += badge
-            }
-        }
+        val allBadges = STAGES + COURSE_COMPLETION
+        val earnedIds = allBadges.filter { prefs.getLong(key(it.id), 0L) > 0L }.map { it.id }.toSet()
+        val newlyEarned = AchievementBadgeRules.newlyEarned(completedModuleIds, earnedIds)
         if (newlyEarned.isNotEmpty()) {
+            val editor = prefs.edit()
+            newlyEarned.forEach { editor.putLong(key(it.id), now) }
             check(editor.commit()) { "Could not save earned achievement badges." }
         }
         return newlyEarned
@@ -93,4 +88,17 @@ internal class AchievementBadgeStore(context: Context, profileId: String) {
             LearningStageBadge("stage_12", "Cloud & DevOps", "Modules 56–60 • Cloud, delivery and capstone", 56, 60)
         )
     }
+}
+
+
+/** Pure eligibility rules, shared by the store and unit tests. */
+internal object AchievementBadgeRules {
+    fun newlyEarned(
+        completedModuleIds: Set<String>,
+        alreadyEarnedBadgeIds: Set<String>
+    ): List<LearningStageBadge> =
+        (AchievementBadgeStore.STAGES + AchievementBadgeStore.COURSE_COMPLETION).filter { badge ->
+            badge.id !in alreadyEarnedBadgeIds &&
+                badge.moduleIds.all { it in completedModuleIds }
+        }
 }
