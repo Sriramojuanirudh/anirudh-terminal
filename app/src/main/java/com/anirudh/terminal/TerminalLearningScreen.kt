@@ -283,6 +283,9 @@ internal fun TerminalLearningScreen(profileId: String, onEnableNotifications: ()
                         }
                         Text("PRACTICE", color = Color(0xFF65E6A5), fontSize = 10.sp)
                         Text(item.practice, color = Color(0xFFB6C4D5), style = MaterialTheme.typography.bodySmall)
+                        TerminalPracticeCatalog.forLesson(item.id)?.let { challenge ->
+                            TerminalPracticePanel(profileId = profileId, challenge = challenge)
+                        }
                         Text("KNOWLEDGE CHECK", color = Color(0xFF65E6A5), fontSize = 10.sp)
                         Text(item.question, color = Color.White)
                         item.options.forEachIndexed { index, option ->
