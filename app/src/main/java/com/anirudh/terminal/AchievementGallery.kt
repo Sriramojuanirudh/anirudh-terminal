@@ -30,7 +30,7 @@ private val medalGold = Color(0xFFFFD779)
 private val medalMuted = Color(0xFF718096)
 
 @Composable
-internal fun AchievementGallery(profileId: String, stages: List<LearningStageProgress>) {
+internal fun AchievementGallery(profileId: String, stages: List<LearningStageProgress>, courseCompletion: LearningStageProgress) {
     val context = LocalContext.current
     var pendingBadge by remember { mutableStateOf<LearningStageProgress?>(null) }
     val saveLauncher = rememberLauncherForActivityResult(
@@ -53,9 +53,48 @@ internal fun AchievementGallery(profileId: String, stages: List<LearningStagePro
 
     Text("YOUR ACHIEVEMENT GALLERY", color = medalGold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
     Text(
-        "Each medal unlocks after you pass all five knowledge checks in that stage. Download earned medals as PNG images.",
+        "Earn 12 stage medals by passing each stage’s five checks. Complete all 60 modules to unlock the final course medal. Download every earned medal as a PNG.",
         color = Color(0xFFB6C4D5), fontSize = 11.sp
     )
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF17263A)),
+        shape = RoundedCornerShape(16.dp)
+    ) {
+        Column(
+            Modifier.fillMaxWidth().padding(14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text("ULTIMATE COURSE ACHIEVEMENT", color = medalGold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            BadgeEmblem(courseCompletion)
+            Text(courseCompletion.badge.title, color = if (courseCompletion.isEarned) medalGold else Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            Text(
+                if (courseCompletion.isEarned) "UNLOCKED • ALL 60 MODULES PASSED"
+                else "${courseCompletion.completedModules}/60 MODULES PASSED • ${60 - courseCompletion.completedModules} TO GO",
+                color = if (courseCompletion.isEarned) Color(0xFF65E6A5) else Color(0xFFB6C4D5),
+                fontSize = 10.sp
+            )
+            LinearProgressIndicator(
+                progress = { courseCompletion.progressPercent / 100f },
+                modifier = Modifier.fillMaxWidth().height(6.dp),
+                color = if (courseCompletion.isEarned) medalGold else Color(0xFF65E6A5),
+                trackColor = Color(0xFF26364A)
+            )
+            if (courseCompletion.isEarned) {
+                OutlinedButton(
+                    onClick = {
+                        pendingBadge = courseCompletion
+                        saveLauncher.launch("AnirudhTerminal-${courseCompletion.badge.id}.png")
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("DOWNLOAD FINAL COURSE MEDAL") }
+            } else {
+                Text("Pass every module knowledge check to unlock your final medal.", color = medalMuted, fontSize = 10.sp)
+            }
+        }
+    }
+
     stages.chunked(2).forEach { pair ->
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             pair.forEach { stage ->
@@ -111,7 +150,8 @@ internal fun AchievementGallery(profileId: String, stages: List<LearningStagePro
 @Composable
 private fun BadgeEmblem(stage: LearningStageProgress) {
     val earned = stage.isEarned
-    val number = stage.badge.id.takeLast(2)
+    val isCourse = stage.badge.id == "course_complete"
+    val number = if (isCourse) "60" else stage.badge.id.takeLast(2)
     Box(Modifier.size(width = 104.dp, height = 112.dp), contentAlignment = Alignment.TopCenter) {
         if (earned) {
             Row(
@@ -131,7 +171,7 @@ private fun BadgeEmblem(stage: LearningStageProgress) {
             contentAlignment = Alignment.Center
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(0.dp)) {
-                Text(if (earned) "STAGE" else "LOCKED", color = if (earned) Color(0xFFFFE8A3) else Color(0xFF91A3B8), fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                Text(if (earned) (if (isCourse) "COURSE" else "STAGE") else "LOCKED", color = if (earned) Color(0xFFFFE8A3) else Color(0xFF91A3B8), fontSize = 8.sp, fontWeight = FontWeight.Bold)
                 Text(number, color = if (earned) Color.White else Color(0xFF91A3B8), fontSize = 25.sp, fontWeight = FontWeight.Black)
                 if (earned) Text("✓", color = Color(0xFF65E6A5), fontSize = 11.sp, fontWeight = FontWeight.Black)
             }
@@ -180,7 +220,7 @@ private fun renderBadgePng(stage: LearningStageProgress, output: OutputStream) {
         paint.textAlign = Paint.Align.CENTER
         paint.typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
         paint.textSize = 72f
-        canvas.drawText("STAGE ${stage.badge.id.takeLast(2)}", 600f, 390f, paint)
+        canvas.drawText(if (stage.badge.id == "course_complete") "ALL 60 MODULES" else "STAGE ${stage.badge.id.takeLast(2)}", 600f, 390f, paint)
         paint.textSize = 190f
         canvas.drawText("✓", 600f, 625f, paint)
 
@@ -195,7 +235,7 @@ private fun renderBadgePng(stage: LearningStageProgress, output: OutputStream) {
         canvas.drawText(stage.badge.title.uppercase(), 600f, 1000f, paint)
         paint.color = pale
         paint.textSize = 34f
-        canvas.drawText("Five module assessments passed", 600f, 1065f, paint)
+        canvas.drawText(if (stage.badge.id == "course_complete") "All 60 module assessments passed" else "Five module assessments passed", 600f, 1065f, paint)
         bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)
     } finally {
         bitmap.recycle()
