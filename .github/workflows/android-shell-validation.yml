@@ -1,9 +1,9 @@
 name: Android Shell Validation
 on:
   push:
-    branches: [main]
+    branches: [main, feature/on-device-student-ai]
   pull_request:
-    branches: [main, feature/project-workspace]
+    branches: [main, feature/project-workspace, feature/on-device-student-ai]
   workflow_dispatch:
   schedule:
     - cron: "30 3 * * 1"
