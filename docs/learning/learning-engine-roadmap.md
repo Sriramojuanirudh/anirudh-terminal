@@ -79,15 +79,35 @@ A feature is not complete until:
 - physical-device tests confirm the experience;
 - privacy documentation matches actual behavior.
 
-## 6. Course completion and certificate
+## 6. Stage achievement badges
 
-The certificate policy is defined in `certificate-policy.md`. Eligibility requires all 60 module checks, practical evidence, a final exam score of at least 80%, and a reviewed capstone project. XP and lesson taps alone never qualify. The credential is an independent, non-accredited certificate issued by Sriramoju Anirudh; ChatGPT is acknowledged only as an AI learning-support tool, not as an OpenAI institutional issuer or accreditor. The final-exam flow, capstone review workflow, certificate generation and verification record remain to be implemented and tested before any certificate can be issued.
+The certificate concept has been discontinued. Recognition is delivered through 12 local stage badges, each covering five curriculum modules.
+- A badge is earned only after all five module knowledge checks in its stage are passed.
+- The badge record and earned timestamp are stored per learner profile on-device.
+- Existing completed-module progress is reconciled into earned badges without generating duplicate unlock notifications.
+- A learner can see earned badges and progress toward locked badges.
+- Badge notifications are shown only when Android notification permission is granted.
+- Badges represent progress inside this independent app; they are not academic, professional or externally accredited credentials.
 
-## 7. Explicit non-goals for this phase
+The stage map is defined in `AchievementBadgeStore.kt` and validated by JVM tests to cover modules 01–60 exactly once.
+
+## 7. Weekly quality monitoring and notifications
+
+GitHub Actions runs the Android build/unit-test workflow and Android emulator shell-validation workflow on a weekly schedule, in addition to push and manual triggers. The Android app uses WorkManager to check the public GitHub Actions workflow metadata over HTTPS. It reports the latest completed Android build/unit-test and emulator test results through a notification when permission is granted.
+
+Privacy boundaries:
+- The app requests only public repository workflow metadata; no GitHub token is embedded.
+- No learner profile, username, assessment history or other learner data is sent.
+- Network checks require a connected network and may be deferred by Android battery/background policies.
+- Notifications are opt-in on Android 13 and later.
+- A scheduled CI workflow is an automated test runner, not a continuously reasoning AI agent. It reports failures; it does not silently modify source code or claim to repair the app.
+- WorkManager checks daily for new weekly workflow results and notifies only when a new completed run is found.
+
+## 8. Explicit non-goals for this phase
 
 - No background tracking or GPS collection.
 - No automatic public student profiles.
 - No fake global or district ranking.
 - No remote AI claim for the offline coach.
-- No extra Android permissions or network access until the corresponding feature and privacy design are approved.
+- No learner-data upload, analytics or advertising SDKs.
 - No root access or unrestricted command execution.
