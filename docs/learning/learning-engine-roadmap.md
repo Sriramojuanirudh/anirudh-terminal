@@ -5,7 +5,7 @@
 
 ## 1. Learning curriculum
 
-The current curriculum has 32 guided modules with examples and a knowledge check in each module. The path spans:
+The current curriculum has 60 guided modules with examples, practice prompts and a knowledge check in each module. It spans 12 stages: terminal foundations, Linux/Android shell, files and processes, Git, programming logic and languages, web development, databases, APIs, security, software engineering, cloud and DevOps, and a capstone.
 - Start and foundation: terminal concepts, shell differences, navigation, paths, quoting, processes, PATH and privileges.
 - Intermediate: pipelines, redirection, safe deletion and command workflows.
 - Professional: permissions, environment variables, Git, branches, package safety, Python environments, scripting and process management.
@@ -77,7 +77,11 @@ A feature is not complete until:
 - physical-device tests confirm the experience;
 - privacy documentation matches actual behavior.
 
-## 6. Explicit non-goals for this phase
+## 6. Course completion and certificate
+
+The certificate policy is defined in `certificate-policy.md`. Eligibility requires all 60 module checks, practical evidence, a final exam score of at least 80%, and a reviewed capstone project. XP and lesson taps alone never qualify. The credential is an independent, non-accredited certificate issued by Sriramoju Anirudh; ChatGPT is acknowledged only as an AI learning-support tool, not as an OpenAI institutional issuer or accreditor. The final-exam flow, capstone review workflow, certificate generation and verification record remain to be implemented and tested before any certificate can be issued.
+
+## 7. Explicit non-goals for this phase
 
 - No background tracking or GPS collection.
 - No automatic public student profiles.
