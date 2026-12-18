@@ -103,12 +103,12 @@ private val agentExamples = listOf(
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { MaterialTheme(colorScheme = darkColorScheme()) { TerminalHome() } }
+        setContent { MaterialTheme(colorScheme = darkColorScheme()) { ProfileGate { profile -> TerminalHome(profile) } } }
     }
 }
 
 @Composable
-private fun TerminalHome(model: TermuxTerminalViewModel = viewModel()) {
+private fun TerminalHome(profile: LocalUserProfile, model: TermuxTerminalViewModel = viewModel()) {
     var selectedTab by rememberSaveable { mutableStateOf(0) }
     var agentVisible by rememberSaveable { mutableStateOf(false) }
 
@@ -145,7 +145,7 @@ private fun TerminalHome(model: TermuxTerminalViewModel = viewModel()) {
                         color = Green, fontSize = 9.sp, letterSpacing = 1.2.sp)
                 }
                 Surface(color = Panel, shape = RoundedCornerShape(50)) {
-                    Text(if (selectedTab == 0) "LOCAL ENGINE" else "LEARNING PATH",
+                    Text("@${profile.username}",
                         color = Green, fontSize = 9.sp,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp))
                 }
@@ -157,7 +157,7 @@ private fun TerminalHome(model: TermuxTerminalViewModel = viewModel()) {
                     modifier = Modifier.fillMaxSize(),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     contentPadding = PaddingValues(bottom = 88.dp)
-                ) { item { TerminalLearningScreen() } }
+                ) { item { TerminalLearningScreen(profile.id) } }
             }
         }
     }
