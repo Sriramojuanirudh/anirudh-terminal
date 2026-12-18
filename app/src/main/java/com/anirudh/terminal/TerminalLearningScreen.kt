@@ -241,7 +241,7 @@ internal fun TerminalLearningScreen(profileId: String) {
         }
         Text("TERMINAL LEARNING PATH", color = Color(0xFF65E6A5), fontSize = 11.sp, letterSpacing = 1.5.sp)
         Text("From first command to confident workflows", color = Color.White, style = MaterialTheme.typography.headlineSmall)
-        Text("Sixty guided modules for Windows PowerShell/CMD, macOS Zsh and Linux Bash, with Android shell notes. Learn safely through examples and quizzes.",
+        Text("A 60-module developer programme across 12 stages: terminal skills, programming, web, databases, APIs, security, engineering, cloud and DevOps. Includes Android shell notes, examples and knowledge checks.",
             color = Color(0xFFB6C4D5), style = MaterialTheme.typography.bodyMedium)
         Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF101A29))) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
