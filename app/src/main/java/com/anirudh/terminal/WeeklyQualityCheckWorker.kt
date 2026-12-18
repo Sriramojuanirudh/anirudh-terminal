@@ -26,12 +26,16 @@ internal class WeeklyQualityCheckWorker(
                 "Android build and unit tests: ${androidCi.conclusionLabel()}",
                 "Android emulator shell tests: ${shellCi.conclusionLabel()}"
             ).joinToString("\n")
-            val newestRunId = maxOf(androidCi.id, shellCi.id)
             val prefs = applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            val previousRunId = prefs.getLong(KEY_LAST_RUN_ID, 0L)
+            val previousAndroidRun = prefs.getLong(KEY_ANDROID_RUN_ID, 0L)
+            val previousShellRun = prefs.getLong(KEY_SHELL_RUN_ID, 0L)
+            val hasNewResult = androidCi.id > previousAndroidRun || shellCi.id > previousShellRun
 
-            if (newestRunId > previousRunId) {
-                val saved = prefs.edit().putLong(KEY_LAST_RUN_ID, newestRunId).commit()
+            if (hasNewResult && TerminalNotifications.hasPermission(applicationContext)) {
+                val saved = prefs.edit()
+                    .putLong(KEY_ANDROID_RUN_ID, maxOf(previousAndroidRun, androidCi.id))
+                    .putLong(KEY_SHELL_RUN_ID, maxOf(previousShellRun, shellCi.id))
+                    .commit()
                 if (!saved) return@withContext Result.retry()
                 TerminalNotifications.show(
                     applicationContext,
@@ -48,7 +52,7 @@ internal class WeeklyQualityCheckWorker(
     }
 
     private fun latestRun(workflowFile: String): WorkflowResult {
-        val endpoint = "https://api.github.com/repos/Sriramojuanirudh/anirudh-terminal/actions/workflows/$workflowFile/runs?per_page=1"
+        val endpoint = "https://api.github.com/repos/Sriramojuanirudh/anirudh-terminal/actions/workflows/$workflowFile/runs?per_page=10"
         val connection = (URL(endpoint).openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
             connectTimeout = 10_000
@@ -62,21 +66,18 @@ internal class WeeklyQualityCheckWorker(
             if (status !in 200..299) error("GitHub API returned HTTP $status")
             val body = connection.inputStream.bufferedReader().use { it.readText() }
             val runs = JSONObject(body).getJSONArray("workflow_runs")
-            if (runs.length() == 0) return WorkflowResult(0L, "No completed run found")
-            val run = runs.getJSONObject(0)
-            val runStatus = run.optString("status", "unknown")
-            val conclusion = run.optString("conclusion", "")
-            val label = if (runStatus == "completed") {
-                when (conclusion) {
+            for (index in 0 until runs.length()) {
+                val run = runs.getJSONObject(index)
+                if (run.optString("status") != "completed") continue
+                val label = when (run.optString("conclusion")) {
                     "success" -> "PASSED"
                     "failure" -> "FAILED"
                     "cancelled" -> "CANCELLED"
-                    else -> conclusion.uppercase().ifBlank { "UNKNOWN" }
+                    else -> run.optString("conclusion").uppercase().ifBlank { "UNKNOWN" }
                 }
-            } else {
-                "IN PROGRESS"
+                return WorkflowResult(run.optLong("id", 0L), label)
             }
-            return WorkflowResult(run.optLong("id", 0L), label)
+            return WorkflowResult(0L, "No completed run found")
         } finally {
             connection.disconnect()
         }
@@ -88,7 +89,8 @@ internal class WeeklyQualityCheckWorker(
     companion object {
         const val UNIQUE_WORK_NAME = "anirudh_terminal_weekly_quality_check"
         private const val PREFS = "terminal_quality_monitor"
-        private const val KEY_LAST_RUN_ID = "last_notified_run_id"
+        private const val KEY_ANDROID_RUN_ID = "last_notified_android_run_id"
+        private const val KEY_SHELL_RUN_ID = "last_notified_shell_run_id"
         private const val NOTIFICATION_ID = 81060
     }
 }
