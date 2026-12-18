@@ -19,7 +19,6 @@ internal class TerminalEnvironment(
         val home = ensureDirectory(homeDirectory)
         val workspace = ensureDirectory(workspaceDirectory)
         val cache = ensureDirectory(cacheDirectory)
-
         val binDirectories = listOf(
             File(home, "bin"),
             File(home, ".local/bin"),
@@ -27,16 +26,13 @@ internal class TerminalEnvironment(
             File(home, "usr/local/bin")
         )
         binDirectories.forEach(::ensureDirectory)
-
         val config = ensureDirectory(File(home, ".config"))
         val data = ensureDirectory(File(home, ".local/share"))
         val temporary = ensureDirectory(File(cache, "terminal-tmp"))
         val shellRc = File(home, ".mkshrc")
         ensureDefaultShellConfig(shellRc)
-
         val path = (binDirectories.map { it.absolutePath } +
             listOf("/system/bin", "/system/xbin")).joinToString(File.pathSeparator)
-
         return arrayOf(
             "TERM=xterm-256color",
             "COLORTERM=truecolor",
@@ -71,7 +67,6 @@ internal class TerminalEnvironment(
             if (!target.isFile) throw IOException("Shell configuration path is not a file.")
             return
         }
-
         val parent = target.parentFile ?: throw IOException("Shell configuration has no parent.")
         val temporary = Files.createTempFile(parent.toPath(), ".mkshrc-", ".tmp")
         try {
@@ -100,7 +95,7 @@ internal class TerminalEnvironment(
                 . /system/etc/mkshrc
             fi
 
-            export HISTFILE="${'
+            export HISTFILE="${'$'}HOME/.pdksh_history"
             HISTSIZE=4096
             PS1='anirudh$ '
 
@@ -110,58 +105,11 @@ internal class TerminalEnvironment(
             alias ..='cd ..'
             alias ...='cd ../..'
             alias c='clear'
-            alias projects='cd "${'
+            alias projects='cd "${'$'}PROJECTS_DIR"'
 
             mkcd() {
-                [ -n "$1" ] || return 2
-                mkdir -p "$1" && cd "$1"
-            }
-        """.trimIndent() + "\n"
-    }
-}
-}HOME/.pdksh_history"
-            HISTSIZE=4096
-            PS1='anirudh$ '
-
-            alias ll='ls -l'
-            alias la='ls -A'
-            alias l='ls -CF'
-            alias ..='cd ..'
-            alias ...='cd ../..'
-            alias c='clear'
-            alias projects='cd "$PROJECTS_DIR"'
-
-            mkcd() {
-                [ -n "$1" ] || return 2
-                mkdir -p "$1" && cd "$1"
-            }
-        """.trimIndent() + "\n"
-    }
-}
-}PROJECTS_DIR"'
-
-            mkcd() {
-                [ -n "$1" ] || return 2
-                mkdir -p "$1" && cd "$1"
-            }
-        """.trimIndent() + "\n"
-    }
-}
-}HOME/.pdksh_history"
-            HISTSIZE=4096
-            PS1='anirudh$ '
-
-            alias ll='ls -l'
-            alias la='ls -A'
-            alias l='ls -CF'
-            alias ..='cd ..'
-            alias ...='cd ../..'
-            alias c='clear'
-            alias projects='cd "$PROJECTS_DIR"'
-
-            mkcd() {
-                [ -n "$1" ] || return 2
-                mkdir -p "$1" && cd "$1"
+                [ -n "${'$'}1" ] || return 2
+                mkdir -p "${'$'}1" && cd "${'$'}1"
             }
         """.trimIndent() + "\n"
     }
