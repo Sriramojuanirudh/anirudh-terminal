@@ -126,7 +126,7 @@ private fun TerminalHome(profile: LocalUserProfile, model: TermuxTerminalViewMod
     val notificationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     LaunchedEffect(Unit) {
         TerminalNotifications.ensureChannels(context)
-        val request = PeriodicWorkRequestBuilder<WeeklyQualityCheckWorker>(7, TimeUnit.DAYS)
+        val request = PeriodicWorkRequestBuilder<WeeklyQualityCheckWorker>(24, TimeUnit.HOURS)
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
             .build()
         WorkManager.getInstance(context).enqueueUniquePeriodicWork(
