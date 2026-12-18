@@ -33,10 +33,28 @@ def inspect_manifest(path: Path) -> None:
         node.get(ANDROID + "name"): node.get(ANDROID + "protectionLevel", "").lower()
         for node in root.findall("permission")
     }
+    # Explicitly reviewed permissions for the local-only GitHub QA status monitor:
+    # INTERNET fetches public workflow metadata; ACCESS_NETWORK_STATE supports
+    # WorkManager's connected-network constraint; WAKE_LOCK and RECEIVE_BOOT_COMPLETED
+    # support scheduled work; POST_NOTIFICATIONS is user-controlled.
+    # WorkManager may merge foreground-service declarations for its worker service.
+    allowed_permissions = {
+        "android.permission.INTERNET",
+        "android.permission.ACCESS_NETWORK_STATE",
+        "android.permission.WAKE_LOCK",
+        "android.permission.RECEIVE_BOOT_COMPLETED",
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_DATA_SYNC",
+    }
     unexpected = []
     for node in permission_nodes:
         name = node.get(ANDROID + "name", "<unnamed>")
+        if node.get("{http://schemas.android.com/tools}node") == "remove":
+            continue
         if name == allowed_receiver_permission and custom_permissions.get(name) == "signature":
+            continue
+        if name in allowed_permissions:
             continue
         max_sdk = node.get(ANDROID + "maxSdkVersion")
         suffix = f" (maxSdkVersion={max_sdk})" if max_sdk else ""
@@ -80,5 +98,5 @@ found = [name for name in blocked if name in report]
 if found:
     fail("unreviewed analytics/ads/crash SDK dependency detected: " + ", ".join(found))
 
-print(f"PRIVACY CHECK PASSED: inspected source manifest and {len(merged)} merged manifest(s); no declared permissions, cleartext traffic, or known telemetry/ads SDKs detected.")
+print(f"PRIVACY CHECK PASSED: inspected source manifest and {len(merged)} merged manifest(s); only explicitly reviewed network, WorkManager scheduling and notification permissions are allowed; no cleartext traffic or known telemetry/ads SDKs detected.")
 print("This automated check is a guardrail, not a complete security audit or proof that all data stays on-device.")
