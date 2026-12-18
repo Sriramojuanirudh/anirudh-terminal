@@ -1,0 +1,217 @@
+package com.anirudh.terminal
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import java.io.File
+
+private val WorkspaceGreen = Color(0xFF65E6A5)
+private val WorkspacePanel = Color(0xFF101A29)
+private val WorkspaceMuted = Color(0xFF91A3B8)
+
+@Composable
+internal fun ProjectWorkspaceScreen() {
+    val context = LocalContext.current
+    val store = remember(context) { ProjectWorkspaceStore(File(context.filesDir, "projects")) }
+    var refresh by remember { mutableIntStateOf(0) }
+    var selectedProject by rememberSaveable { mutableStateOf<String?>(null) }
+    var currentDirectory by rememberSaveable { mutableStateOf("") }
+    var newProjectName by rememberSaveable { mutableStateOf("") }
+    var newEntryName by rememberSaveable { mutableStateOf("") }
+    var editorPath by rememberSaveable { mutableStateOf<String?>(null) }
+    var editorText by rememberSaveable { mutableStateOf("") }
+    var status by rememberSaveable { mutableStateOf("Projects stay on this device.") }
+    var showCreateProject by rememberSaveable { mutableStateOf(false) }
+
+    val projects = remember(refresh) { store.listProjects() }
+    val entries = remember(refresh, selectedProject, currentDirectory) {
+        selectedProject?.let { runCatching { store.listEntries(it, currentDirectory) }.getOrDefault(emptyList()) }
+            ?: emptyList()
+    }
+
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Column(Modifier.weight(1f)) {
+                Text("PROJECT WORKSPACE", color = WorkspaceGreen, fontSize = 12.sp, letterSpacing = 1.2.sp)
+                Text("Create, browse and edit local projects", color = Color.White, fontSize = 16.sp)
+            }
+            TextButton(onClick = { showCreateProject = true }) { Text("+ PROJECT", color = WorkspaceGreen) }
+        }
+
+        if (selectedProject == null) {
+            Text("YOUR PROJECTS", color = WorkspaceMuted, fontSize = 10.sp, letterSpacing = 1.sp)
+            if (projects.isEmpty()) {
+                Card(colors = CardDefaults.cardColors(containerColor = WorkspacePanel)) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Text("Your workspace is empty", color = Color.White)
+                        Text("Create a project to work with files directly from the terminal.", color = WorkspaceMuted, fontSize = 12.sp)
+                        Button(onClick = { showCreateProject = true }) { Text("CREATE FIRST PROJECT") }
+                    }
+                }
+            } else {
+                LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    items(projects, key = { it }) { project ->
+                        Card(
+                            Modifier.fillMaxWidth().clickable {
+                                selectedProject = project
+                                currentDirectory = ""
+                                editorPath = null
+                            },
+                            colors = CardDefaults.cardColors(containerColor = WorkspacePanel),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Column(Modifier.padding(14.dp)) {
+                                Text("▣  $project", color = Color.White)
+                                Text("Open project", color = WorkspaceMuted, fontSize = 11.sp)
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                TextButton(onClick = {
+                    selectedProject = null
+                    currentDirectory = ""
+                    editorPath = null
+                }) { Text("‹ ALL PROJECTS", color = WorkspaceGreen) }
+                TextButton(onClick = {
+                    currentDirectory = currentDirectory.substringBeforeLast('/', "")
+                    editorPath = null
+                }, enabled = currentDirectory.isNotEmpty()) { Text("↑ UP", color = WorkspaceGreen) }
+            }
+            Text(selectedProject + if (currentDirectory.isBlank()) "" else "/$currentDirectory",
+                color = Color.White, fontSize = 13.sp)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = newEntryName,
+                    onValueChange = { newEntryName = it },
+                    modifier = Modifier.weight(1f),
+                    singleLine = true,
+                    label = { Text("File or folder name") }
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    TextButton(onClick = {
+                        runCatching { store.createFile(selectedProject!!, joinWorkspacePath(currentDirectory, newEntryName)) }
+                            .onSuccess { status = "File created."; newEntryName = ""; refresh++ }
+                            .onFailure { status = it.message ?: "Could not create file." }
+                    }, enabled = newEntryName.isNotBlank()) { Text("FILE", color = WorkspaceGreen) }
+                    TextButton(onClick = {
+                        runCatching { store.createDirectory(selectedProject!!, joinWorkspacePath(currentDirectory, newEntryName)) }
+                            .onSuccess { status = "Folder created."; newEntryName = ""; refresh++ }
+                            .onFailure { status = it.message ?: "Could not create folder." }
+                    }, enabled = newEntryName.isNotBlank()) { Text("FOLDER", color = WorkspaceGreen) }
+                }
+            }
+            if (editorPath == null) {
+                LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    items(entries, key = { it.relativePath }) { entry ->
+                        Row(
+                            Modifier.fillMaxWidth().clickable {
+                                if (entry.isDirectory) {
+                                    currentDirectory = entry.relativePath
+                                } else {
+                                    runCatching { store.readText(selectedProject!!, entry.relativePath) }
+                                        .onSuccess { editorPath = entry.relativePath; editorText = it }
+                                        .onFailure { status = it.message ?: "Unable to open file." }
+                                }
+                            }.padding(vertical = 10.dp, horizontal = 8.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text((if (entry.isDirectory) "▸  " else "▤  ") + entry.name,
+                                color = if (entry.isDirectory) WorkspaceGreen else Color.White, fontSize = 13.sp)
+                            Text(if (entry.isDirectory) "FOLDER" else formatWorkspaceBytes(entry.sizeBytes),
+                                color = WorkspaceMuted, fontSize = 10.sp)
+                        }
+                    }
+                }
+            } else {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(editorPath!!.substringAfterLast('/'), color = Color.White, fontSize = 12.sp)
+                    TextButton(onClick = { editorPath = null }) { Text("CLOSE", color = WorkspaceMuted) }
+                }
+                OutlinedTextField(
+                    value = editorText,
+                    onValueChange = { editorText = it },
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    label = { Text("UTF-8 text editor") },
+                    minLines = 8
+                )
+                Button(onClick = {
+                    runCatching { store.writeText(selectedProject!!, editorPath!!, editorText) }
+                        .onSuccess { status = "File saved."; refresh++ }
+                        .onFailure { status = it.message ?: "Unable to save file." }
+                }, modifier = Modifier.fillMaxWidth()) { Text("SAVE FILE") }
+            }
+        }
+        Text(status, color = WorkspaceMuted, fontSize = 10.sp)
+        Text("App-private storage • No GitHub account • No root access", color = WorkspaceMuted, fontSize = 9.sp)
+    }
+
+    if (showCreateProject) {
+        AlertDialog(
+            onDismissRequest = { showCreateProject = false },
+            title = { Text("Create project") },
+            text = {
+                OutlinedTextField(
+                    value = newProjectName,
+                    onValueChange = { newProjectName = it },
+                    singleLine = true,
+                    label = { Text("Project name") },
+                    placeholder = { Text("my-first-app") }
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    runCatching { store.createProject(newProjectName.trim()) }
+                        .onSuccess {
+                            status = "Project created."
+                            selectedProject = it.name
+                            currentDirectory = ""
+                            newProjectName = ""
+                            refresh++
+                            showCreateProject = false
+                        }.onFailure { status = it.message ?: "Could not create project." }
+                }, enabled = newProjectName.isNotBlank()) { Text("CREATE") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showCreateProject = false }) { Text("CANCEL") }
+            }
+        )
+    }
+}
+
+private fun joinWorkspacePath(directory: String, name: String): String =
+    if (directory.isBlank()) name.trim() else "$directory/${name.trim()}"
+
+private fun formatWorkspaceBytes(bytes: Long): String = when {
+    bytes < 1024 -> "$bytes B"
+    bytes < 1024 * 1024 -> "${bytes / 1024} KB"
+    else -> "${bytes / (1024 * 1024)} MB"
+}

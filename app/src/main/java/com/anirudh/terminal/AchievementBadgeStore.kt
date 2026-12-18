@@ -42,19 +42,24 @@ internal class AchievementBadgeStore(context: Context, profileId: String) {
             )
         }
 
+    fun courseProgress(completedModuleIds: Set<String>): LearningStageProgress {
+        val badge = COURSE_COMPLETION
+        val earnedAt = prefs.getLong(key(badge.id), 0L).takeIf { it > 0L }
+        return LearningStageProgress(
+            badge = badge,
+            completedModules = badge.moduleIds.count { it in completedModuleIds },
+            earnedAt = earnedAt
+        )
+    }
+
     /** Returns only badges newly earned by this call. */
     fun sync(completedModuleIds: Set<String>, now: Long = System.currentTimeMillis()): List<LearningStageBadge> {
-        val newlyEarned = mutableListOf<LearningStageBadge>()
-        val editor = prefs.edit()
-        STAGES.forEach { badge ->
-            val key = key(badge.id)
-            val alreadyEarned = prefs.getLong(key, 0L) > 0L
-            if (!alreadyEarned && badge.moduleIds.all { it in completedModuleIds }) {
-                editor.putLong(key, now)
-                newlyEarned += badge
-            }
-        }
+        val allBadges = STAGES + COURSE_COMPLETION
+        val earnedIds = allBadges.filter { prefs.getLong(key(it.id), 0L) > 0L }.map { it.id }.toSet()
+        val newlyEarned = AchievementBadgeRules.newlyEarned(completedModuleIds, earnedIds)
         if (newlyEarned.isNotEmpty()) {
+            val editor = prefs.edit()
+            newlyEarned.forEach { editor.putLong(key(it.id), now) }
             check(editor.commit()) { "Could not save earned achievement badges." }
         }
         return newlyEarned
@@ -63,6 +68,11 @@ internal class AchievementBadgeStore(context: Context, profileId: String) {
     private fun key(id: String) = "earned_at_$id"
 
     companion object {
+        val COURSE_COMPLETION = LearningStageBadge(
+            "course_complete", "Terminal Master",
+            "All 60 modules • Complete developer learning path", 1, 60
+        )
+
         val STAGES = listOf(
             LearningStageBadge("stage_01", "Terminal Starter", "Modules 01–05 • Terminal foundations", 1, 5),
             LearningStageBadge("stage_02", "Shell Navigator", "Modules 06–10 • Shell workflows", 6, 10),
@@ -78,4 +88,17 @@ internal class AchievementBadgeStore(context: Context, profileId: String) {
             LearningStageBadge("stage_12", "Cloud & DevOps", "Modules 56–60 • Cloud, delivery and capstone", 56, 60)
         )
     }
+}
+
+
+/** Pure eligibility rules, shared by the store and unit tests. */
+internal object AchievementBadgeRules {
+    fun newlyEarned(
+        completedModuleIds: Set<String>,
+        alreadyEarnedBadgeIds: Set<String>
+    ): List<LearningStageBadge> =
+        (AchievementBadgeStore.STAGES + AchievementBadgeStore.COURSE_COMPLETION).filter { badge ->
+            badge.id !in alreadyEarnedBadgeIds &&
+                badge.moduleIds.all { it in completedModuleIds }
+        }
 }
