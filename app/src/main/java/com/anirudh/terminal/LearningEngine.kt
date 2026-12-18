@@ -81,13 +81,17 @@ internal object LearningEngine {
             )
         }
 
-        val weak = modules.asSequence()
+        // Remediation interrupts forward progress only while the learner still
+        // has unfinished modules. Once the curriculum is complete, the final
+        // consolidation phase handles weak areas instead.
+        val hasIncompleteModules = modules.any { !it.completed }
+        val weak = if (hasIncompleteModules) modules.asSequence()
             .filter {
                 it.attempts >= MIN_MASTERY_ATTEMPTS &&
                     (it.masteryPercent ?: 100) < REMEDIATION_THRESHOLD
             }
             .sortedWith(compareBy<LearningModuleSnapshot> { it.masteryPercent ?: 100 }.thenBy { it.order })
-            .firstOrNull()
+            .firstOrNull() else null
         if (weak != null) {
             return LearningRecommendation(
                 weak.id,
