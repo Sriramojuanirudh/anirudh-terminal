@@ -47,9 +47,10 @@ class TerminalEnvironmentTest {
         TerminalEnvironment(root, File(root, "projects"), File(temporaryFolder.root, "cache")).create()
 
         val config = File(root, ".mkshrc").readText()
-        assertTrue(config.contains("HISTFILE=\"\\$HOME/.pdksh_history\""))
+        assertTrue(config.contains("HISTFILE=\"\$HOME/.pdksh_history\""))
         assertTrue(config.contains("HISTSIZE=4096"))
         assertTrue(config.contains("alias ll='ls -l'"))
+        assertTrue(config.contains("alias projects='cd \"\$PROJECTS_DIR\"'"))
         assertTrue(config.contains("mkcd()"))
         assertTrue(config.contains("/system/etc/mkshrc"))
     }
