@@ -71,8 +71,50 @@ internal fun TerminalLearningScreen(profileId: String) {
     val expanded = remember { mutableStateListOf("01") }
     val answers = remember { mutableStateMapOf<String, Int>() }
     val progress = completed.size.toFloat() / lessons.size.toFloat()
+    val xp = completed.size * 50
+    val learnerLevel = (xp / 150) + 1
+    val xpIntoLevel = xp % 150
+    val earnedBadges = buildList {
+        if (completed.size >= 1) add("FIRST COMMAND")
+        if (completed.size >= 4) add("COMMAND EXPLORER")
+        if (completed.size >= 8) add("SHELL NAVIGATOR")
+        if (completed.size >= 12) add("DEBUG DETECTIVE")
+        if (completed.size == lessons.size) add("TERMINAL MASTER")
+    }
 
     Column(Modifier.fillMaxWidth().padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("TERMINAL QUEST", color = Color(0xFF65E6A5), fontSize = 11.sp, letterSpacing = 1.5.sp)
+        Text("Learn. Practise. Level up.", color = Color.White, style = MaterialTheme.typography.headlineSmall)
+        Text("Build real terminal skills through short missions, safe practice and knowledge checks. Earn XP for mastering each module.",
+            color = Color(0xFFB6C4D5), style = MaterialTheme.typography.bodyMedium)
+        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF17263A))) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("LEVEL $learnerLevel", color = Color(0xFF65E6A5), style = MaterialTheme.typography.titleLarge)
+                    Text("$xp XP", color = Color.White, style = MaterialTheme.typography.titleMedium)
+                }
+                LinearProgressIndicator(progress = { xpIntoLevel / 150f }, modifier = Modifier.fillMaxWidth(),
+                    color = Color(0xFFFFC857), trackColor = Color(0xFF26364A))
+                Text("$xpIntoLevel / 150 XP to next level • +50 XP per completed module",
+                    color = Color(0xFFB6C4D5), fontSize = 11.sp)
+                if (earnedBadges.isNotEmpty()) {
+                    Text("ACHIEVEMENTS", color = Color(0xFFFFC857), fontSize = 10.sp, letterSpacing = 1.sp)
+                    earnedBadges.chunked(2).forEach { rowBadges ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            rowBadges.forEach { badge ->
+                                Surface(color = Color(0xFF26364A), shape = MaterialTheme.shapes.small) {
+                                    Text("★ $badge", color = Color(0xFFFFD779), fontSize = 9.sp,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp))
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    Text("Your first achievement is waiting. Complete your first mission.",
+                        color = Color(0xFFB6C4D5), fontSize = 11.sp)
+                }
+            }
+        }
         Text("TERMINAL LEARNING PATH", color = Color(0xFF65E6A5), fontSize = 11.sp, letterSpacing = 1.5.sp)
         Text("From first command to confident workflows", color = Color.White, style = MaterialTheme.typography.headlineSmall)
         Text("Sixteen guided modules for Windows PowerShell/CMD, macOS Zsh and Linux Bash, with Android shell notes. Learn safely through examples and quizzes.",
@@ -82,7 +124,7 @@ internal fun TerminalLearningScreen(profileId: String) {
                 Text("${completed.size} of ${lessons.size} modules passed", color = Color.White)
                 LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth(),
                     color = Color(0xFF65E6A5), trackColor = Color(0xFF26364A))
-                Text("Answer correctly to record completion. Progress stays on this device.", color = Color(0xFF91A3B8), fontSize = 11.sp)
+                Text("Answer correctly to complete a mission. Progress and XP stay on this device.", color = Color(0xFF91A3B8), fontSize = 11.sp)
             }
         }
         lessons.forEach { item ->
@@ -92,7 +134,7 @@ internal fun TerminalLearningScreen(profileId: String) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text("MODULE ${item.id} • ${item.level}", color = Color(0xFF65E6A5), fontSize = 10.sp)
-                        Text(if (done) "PASSED ✓" else "IN PROGRESS", color = Color(0xFFB6C4D5), fontSize = 10.sp)
+                        Text(if (done) "CLEARED ✓  +50 XP" else "MISSION READY", color = if (done) Color(0xFFFFD779) else Color(0xFFB6C4D5), fontSize = 10.sp)
                     }
                     Text(item.title, color = Color.White, style = MaterialTheme.typography.titleMedium)
                     TextButton(onClick = { if (open) expanded.remove(item.id) else expanded.add(item.id) }) {
@@ -129,7 +171,7 @@ internal fun TerminalLearningScreen(profileId: String) {
                                 prefs.edit().putStringSet("completed_lessons", completed.toSet()).apply()
                             }
                         }, enabled = answer == item.correct || done, modifier = Modifier.fillMaxWidth()) {
-                            Text(if (done) "RESET MODULE" else "MARK MODULE PASSED")
+                            Text(if (done) "RESET MISSION" else "CLAIM 50 XP")
                         }
                     }
                 }
