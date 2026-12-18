@@ -164,8 +164,15 @@ internal fun TerminalLearningScreen(profileId: String, onEnableNotifications: ()
     val submitted = remember { mutableStateMapOf<String, Boolean>() }
     val assessmentStore = remember(profileId) { LessonAssessmentStore(context, profileId) }
     val badgeStore = remember(profileId) { AchievementBadgeStore(context, profileId) }
-    remember(profileId) { badgeStore.sync(completed.toSet()) }
-    val stageProgress = badgeStore.progress(completed.toSet())
+    var stageProgress by remember(profileId) {
+        mutableStateOf(badgeStore.progress(completed.toSet()))
+    }
+    LaunchedEffect(profileId, completed.toList()) {
+        badgeStore.sync(completed.toSet()).forEach {
+            TerminalNotifications.showBadge(context, it)
+        }
+        stageProgress = badgeStore.progress(completed.toSet())
+    }
     val assessmentStats = remember(profileId) {
         mutableStateMapOf<String, LessonAssessmentStats>().apply {
             putAll(assessmentStore.allStats(lessons.map { it.id }))
@@ -329,7 +336,6 @@ internal fun TerminalLearningScreen(profileId: String, onEnableNotifications: ()
                                     if (correct && !done) {
                                         completed.add(item.id)
                                         prefs.edit().putStringSet("completed_lessons", completed.toSet()).apply()
-                                        badgeStore.sync(completed.toSet()).forEach { TerminalNotifications.showBadge(context, it) }
                                     }
                                 }
                             },
