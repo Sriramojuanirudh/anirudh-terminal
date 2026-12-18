@@ -49,6 +49,40 @@ private val lessons = listOf(
         "Linux/macOS: df -h\nPowerShell: Get-PSDrive","Check storage first; use documented cache-clean commands and protect source files.","What should you do before clearing caches?",listOf("Check what is safe to remove","Delete every hidden folder","Disable backups"),0,"Know the folder's purpose and use the tool's cleanup workflow."),
     TerminalLesson("16","ADVANCED","Reproducible developer workflow","Different machines have different tool versions and environment variables. Record prerequisites, use lockfiles or project-local environments, and keep configuration simple.",
         "git --version\npython --version","Record the tool versions used by a project. Add tools only when needed.","What helps a project work consistently across machines?",listOf("Documented versions and locked dependencies","More random aliases","Admin mode"),0,"Reproducible versions reduce machine-to-machine surprises.")
+
+    TerminalLesson("17","PRO","File permissions and ownership","Unix-like permissions describe read, write and execute access for owner, group and others. Android app sandboxing adds a separate OS-level boundary; chmod cannot grant access outside that boundary.",
+        "ls -l\nstat ./script.sh","Inspect permissions on a file you own. Explain what each permission class can do.","What does execute permission allow for a regular script file?",listOf("Run it when its interpreter and environment permit","Read every file on the device","Bypass Android sandboxing"),0,"Execute permission allows execution; it does not bypass the Android application sandbox."),
+    TerminalLesson("18","PRO","Environment variables and configuration","Environment variables pass configuration to child processes. Keep secrets out of command history, screenshots and logs. Prefer scoped variables and documented configuration files.",
+        "export APP_MODE=development\nprintf '%s\\n' \"$APP_MODE\"","Set a temporary non-secret variable and inspect it in the current shell.","What is a primary use of environment variables?",listOf("Pass configuration to processes","Encrypt every file automatically","Grant root privileges"),0,"Environment variables provide process configuration, not encryption or elevated permissions."),
+    TerminalLesson("19","PRO","Git foundations and safe commits","Git records project history as commits. A useful workflow checks status, reviews the diff, stages intended files and commits with a clear message. Never commit credentials.",
+        "git status\ngit diff\ngit add README.md\ngit commit -m \"Update README\"","Create a practice repository and inspect the diff before staging.","Which command shows unstaged changes?",listOf("git diff","git push","git log --all --oneline"),0,"git diff shows changes not yet staged by default."),
+    TerminalLesson("20","PRO","Branches, merges and conflicts","Branches let work progress independently. A merge combines histories; conflicts require a human to choose the intended final content. Test after resolving conflicts.",
+        "git switch -c feature/docs\ngit status","Create a branch, change a disposable file and compare it with the main branch.","What causes a merge conflict?",listOf("Overlapping changes Git cannot safely combine","A successful push","A clean working tree"),0,"Conflicting edits need an explicit resolution."),
+    TerminalLesson("21","PRO","Package managers and supply chain","Package managers install and update software from configured repositories. Check package names, maintainers, versions and permissions. Prefer pinned, trusted dependencies and review install scripts.",
+        "python -m pip --version\n# inspect package metadata before installing","Find the official documentation for a package before adding it to a project.","What is a safer dependency practice?",listOf("Use trusted sources and reviewed versions","Install similarly named packages at random","Run every install script as root"),0,"Trusted sources and reviewed versions reduce dependency supply-chain risk."),
+    TerminalLesson("22","PRO","Python environments and reproducibility","Virtual environments isolate project dependencies. A lock or requirements file records versions so another machine can reproduce the environment more reliably.",
+        "python -m venv .venv\n. .venv/bin/activate","Create a disposable environment and record the Python version. Android shell paths may differ.","Why use a virtual environment?",listOf("Isolate project dependencies","Make Python code automatically secure","Replace the operating system"),0,"Isolation reduces dependency conflicts between projects."),
+    TerminalLesson("23","PRO","Shell scripting and safe inputs","Scripts automate repeated tasks. Validate arguments, quote variable expansions, use predictable paths and handle failures. Never build commands by concatenating untrusted input.",
+        "name=\"student notes\"\nprintf 'Folder: %s\\n' \"$name\"","Write a script that prints a supplied name without evaluating it as shell code.","Why quote variable expansions?",listOf("Preserve arguments and reduce word-splitting/globbing bugs","Make commands run as root","Hide the script from antivirus"),0,"Quoting keeps a value together as an argument and prevents unintended glob expansion."),
+    TerminalLesson("24","PRO","Processes, signals and job control","Processes have IDs and lifecycles. Signals request actions; SIGTERM allows cleanup while SIGKILL cannot be caught. Inspect ownership and impact before stopping a process.",
+        "ps -o pid,comm\n# inspect before using kill","Start a harmless foreground process and stop it with Ctrl+C.","Which signal gives a process a chance to clean up?",listOf("SIGTERM","SIGKILL","SIGSTOP"),0,"SIGTERM requests termination and can be handled for cleanup."),
+    TerminalLesson("25","ADVANCED","Debugging with exit codes and logs","A reliable debugging loop reproduces the issue, captures the exact error, checks exit status, narrows the cause and verifies the fix. Redact tokens and personal data from logs.",
+        "command_that_may_fail\nprintf 'exit=%s\\n' \"$?\"","Run a harmless failing command and inspect its exit status.","What should a useful bug report include?",listOf("Reproduction steps and exact redacted error","Only a guess about the cause","Passwords and access tokens"),0,"Reproducible steps and safe diagnostic output make failures actionable."),
+    TerminalLesson("26","ADVANCED","Networking fundamentals for developers","IP addresses identify network interfaces, ports identify service endpoints, DNS maps names to addresses and TLS protects connections when correctly configured.",
+        "getent hosts example.com\n# availability depends on the shell image","Explain the difference between a hostname, IP address and port.","What does DNS primarily do?",listOf("Resolve names to network records","Encrypt every file on disk","Assign Android app permissions"),0,"DNS resolves domain names to records such as IP addresses."),
+    TerminalLesson("27","ADVANCED","SSH and remote access safety","SSH provides encrypted remote login and file transfer. Verify host keys, protect private keys, use passphrases and never paste private keys into chat or repositories.",
+        "ssh-keygen -t ed25519","Read the SSH client documentation and learn how known_hosts protects against impersonation.","What should you do when a server host key unexpectedly changes?",listOf("Stop and verify the server identity","Ignore the warning automatically","Upload your private key"),0,"An unexpected host-key change may indicate a rebuilt server or an interception risk."),
+    TerminalLesson("28","ADVANCED","Build systems and dependency caches","Build tools transform source into artifacts. Incremental builds reuse valid outputs; stale caches can cause confusing failures. Clean only generated outputs using documented commands.",
+        "./gradlew tasks\n./gradlew assembleDebug","Inspect available Gradle tasks before running a build.","What is the purpose of an incremental build?",listOf("Reuse valid work to avoid rebuilding everything","Delete source files after compiling","Disable all tests"),0,"Incremental builds improve efficiency by reusing up-to-date outputs."),
+    TerminalLesson("29","ADVANCED","Testing and test design","Unit tests isolate small units; integration tests check component interactions; end-to-end tests exercise complete user flows. Tests should be deterministic and cover failure paths.",
+        "./gradlew test\n./gradlew connectedAndroidTest","Write one test for a normal case and one for invalid input.","What do integration tests primarily verify?",listOf("Interactions between components","Only a single pure function","The app icon appearance"),0,"Integration tests check whether connected components work together."),
+    TerminalLesson("30","PRO MAX","CI pipelines and release quality","Continuous integration builds and tests each change. Release pipelines should use protected signing secrets, reproducible dependencies, artifact checks and staged rollout. Never store signing keys in source control.",
+        "git status\n# inspect CI results before releasing","Design a pipeline that blocks release when tests fail.","Where should production signing secrets live?",listOf("Protected CI secret storage","A public Git repository","A screenshot in project docs"),0,"Protected secret storage limits access and avoids leaking signing material."),
+    TerminalLesson("31","PRO MAX","Android sandbox, permissions and storage","Android assigns each app an isolated UID and private storage area. Runtime permissions are capability grants, not a reason to request unrelated data. Prefer the Storage Access Framework for user-selected files.",
+        "adb shell dumpsys package com.example.app","Inspect your own app's declared permissions and justify each one.","What is the least-privilege approach?",listOf("Request only capabilities needed for a clear feature","Request every permission at first launch","Use accessibility service for unrelated tasks"),0,"Least privilege reduces exposure and builds user trust."),
+    TerminalLesson("32","PRO MAX","Production engineering and incident response","Production readiness includes observability with consent, secure updates, rollback plans, crash triage, data migration and clear user communication. Measure performance on real devices rather than guessing.",
+        "Release checklist: tests, signing, permissions, backup, rollback, privacy review","Create a release checklist for a small app and identify one rollback condition.","What is a rollback plan for?",listOf("Recover quickly from a harmful release","Increase app permissions","Hide failed tests"),0,"A rollback plan restores a known-good version when a release causes harm.")
+
 )
 
 @Composable
@@ -71,6 +105,7 @@ internal fun TerminalLearningScreen(profileId: String) {
     val expanded = remember { mutableStateListOf("01") }
     val answers = remember { mutableStateMapOf<String, Int>() }
     val progress = completed.size.toFloat() / lessons.size.toFloat()
+    val nextMission = lessons.firstOrNull { it.id !in completed }
     val xp = completed.size * 50
     val learnerLevel = (xp / 150) + 1
     val xpIntoLevel = xp % 150
@@ -87,6 +122,27 @@ internal fun TerminalLearningScreen(profileId: String) {
         Text("Learn. Practise. Level up.", color = Color.White, style = MaterialTheme.typography.headlineSmall)
         Text("Build real terminal skills through short missions, safe practice and knowledge checks. Earn XP for mastering each module.",
             color = Color(0xFFB6C4D5), style = MaterialTheme.typography.bodyMedium)
+        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF17263A))) {
+            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("STUDENT COACH • OFFLINE", color = Color(0xFFFFD779), fontSize = 10.sp, letterSpacing = 1.sp)
+                Text(
+                    if (nextMission != null) "Recommended next mission: ${nextMission.title}" else "All current missions completed. Revise and practise again.",
+                    color = Color.White, style = MaterialTheme.typography.titleMedium
+                )
+                Text(
+                    when {
+                        completed.isEmpty() -> "Start with the first command. The coach will unlock harder topics as you complete each mission."
+                        completed.size < 4 -> "Build consistency: finish the foundation missions before moving into advanced workflows."
+                        completed.size < 16 -> "Good progress. Mix new missions with revision so earlier concepts stay available when you need them."
+                        completed.size < lessons.size -> "You are entering professional topics. Practise Git, debugging, testing and safe release workflows."
+                        else -> "You have completed this curriculum. Revisit difficult topics and practise on real projects."
+                    },
+                    color = Color(0xFFB6C4D5), style = MaterialTheme.typography.bodySmall
+                )
+                Text("Coach recommendations are calculated on-device from completed missions. No learning history is uploaded.",
+                    color = Color(0xFF91A3B8), fontSize = 10.sp)
+            }
+        }
         Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF17263A))) {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -117,7 +173,7 @@ internal fun TerminalLearningScreen(profileId: String) {
         }
         Text("TERMINAL LEARNING PATH", color = Color(0xFF65E6A5), fontSize = 11.sp, letterSpacing = 1.5.sp)
         Text("From first command to confident workflows", color = Color.White, style = MaterialTheme.typography.headlineSmall)
-        Text("Sixteen guided modules for Windows PowerShell/CMD, macOS Zsh and Linux Bash, with Android shell notes. Learn safely through examples and quizzes.",
+        Text("Thirty-two guided modules for Windows PowerShell/CMD, macOS Zsh and Linux Bash, with Android shell notes. Learn safely through examples and quizzes.",
             color = Color(0xFFB6C4D5), style = MaterialTheme.typography.bodyMedium)
         Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF101A29))) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
