@@ -53,7 +53,7 @@ internal object TerminalPracticeCatalog {
             setOf("mkdir practice"), "Use the make-directory command.",
             "mkdir creates a directory. Check the result with ls before using it."),
         TerminalPracticeChallenge("06", "Interrupt a foreground command", "Type the keyboard shortcut normally used to interrupt a foreground process.",
-            setOf("ctrl+c", "^c"), "Hold Ctrl and press the letter C.",
+            setOf("Ctrl+C", "ctrl+c", "^C", "^c"), "Hold Ctrl and press the letter C.",
             "Ctrl+C sends an interrupt to the foreground process. It is not the same as closing the whole app."),
         TerminalPracticeChallenge("07", "Inspect PATH", "Write a command that prints the PATH environment variable.",
             setOf("echo \"\$PATH\"", "printf '%s\\n' \"\$PATH\""), "Use echo with the variable name prefixed by a dollar sign.",
