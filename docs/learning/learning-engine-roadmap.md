@@ -17,15 +17,14 @@ The examples are educational and must clearly distinguish Linux, macOS, Windows 
 ## 2. Student Coach agent
 
 ### Current implementation
-An offline, deterministic coach recommends the next uncompleted module using local completion state. It does not call a remote AI model and does not upload learning history.
+The offline coach recommends an uncompleted module and prioritizes completed lessons whose review time has arrived. Per-profile assessment history is stored locally in app-private SharedPreferences. Each submitted answer records attempts, correct answers, current correct streak, last-attempt time and next-review time. Incorrect answers schedule review after 10 minutes; correct streaks schedule 1, 3 and then 7 days. The UI displays attempt count, accuracy and streak, and reveals the explanation only after submission. No learning history is uploaded and no remote AI model is used.
 
-### Next iterations
-1. Persist per-question attempts, timestamps and topic tags locally.
-2. Use a mastery score per topic, not XP alone.
-3. Schedule spaced-repetition reviews after missed answers and at configurable intervals.
-4. Generate short checkpoint tests from previously studied concepts.
-5. Explain mistakes, recommend a targeted lesson, then retest with a new question.
-6. Add a transparent coach history so students can see why a recommendation was made.
+### Remaining iterations
+1. Add topic tags and mastery scores, with minimum sample sizes to avoid misleading percentages.
+2. Generate varied checkpoint questions from previously studied concepts.
+3. Add targeted remediation and a new-question retest after mistakes.
+4. Add a transparent coach history so students can see why a recommendation was made.
+5. Add stronger assessment validation and accessibility/usability testing.
 
 XP must reward demonstrated learning, not repeated tapping. Assessment questions should be authored and checked for one unambiguous correct answer. Never expose answers before submission.
 
