@@ -168,12 +168,26 @@ internal fun TerminalLearningScreen(profileId: String) {
             putAll(assessmentStore.allStats(lessons.map { it.id }))
         }
     }
-    val dueReview = lessons.firstOrNull {
-        (assessmentStats[it.id]?.attempts ?: 0) > 0 &&
-            (assessmentStats[it.id]?.nextReviewAt ?: Long.MAX_VALUE) <= System.currentTimeMillis()
+    val now = System.currentTimeMillis()
+    val moduleSnapshots = lessons.mapIndexed { index, lesson ->
+        val stats = assessmentStats[lesson.id] ?: LessonAssessmentStats()
+        LearningModuleSnapshot(
+            id = lesson.id,
+            title = lesson.title,
+            order = index,
+            completed = lesson.id in completed,
+            attempts = stats.attempts,
+            correctAnswers = stats.correctAnswers,
+            correctStreak = stats.streak,
+            nextReviewAt = stats.nextReviewAt
+        )
     }
+    val recommendation = LearningEngine.recommend(moduleSnapshots, now)
+    val nextMission = recommendation?.let { target ->
+        lessons.firstOrNull { it.id == target.moduleId }
+    }
+    val dueReview = recommendation?.kind == RecommendationKind.REVIEW_DUE
     val progress = completed.size.toFloat() / lessons.size.toFloat()
-    val nextMission = dueReview ?: lessons.firstOrNull { it.id !in completed }
     val xp = completed.size * 50
     val learnerLevel = (xp / 150) + 1
     val xpIntoLevel = xp % 150
@@ -194,7 +208,7 @@ internal fun TerminalLearningScreen(profileId: String) {
             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("STUDENT COACH • OFFLINE", color = Color(0xFFFFD779), fontSize = 10.sp, letterSpacing = 1.sp)
                 Text(
-                    if (nextMission != null) (if (dueReview != null) "Review due: ${nextMission.title}" else "Recommended next mission: ${nextMission.title}") else "All current missions completed. Revise and practise again.",
+                    if (nextMission != null) (if (dueReview) "Review due: ${nextMission.title}" else "Recommended: ${nextMission.title}") else "All current missions completed. Revise and practise again.",
                     color = Color.White, style = MaterialTheme.typography.titleMedium
                 )
                 Text(
@@ -202,8 +216,8 @@ internal fun TerminalLearningScreen(profileId: String) {
                         completed.isEmpty() -> "Start with the first command. The coach will unlock harder topics as you complete each mission."
                         completed.size < 4 -> "Build consistency: finish the foundation missions before moving into advanced workflows."
                         completed.size < 16 -> "Good progress. Mix new missions with revision so earlier concepts stay available when you need them."
-                        completed.size < lessons.size -> "You are entering professional topics. Practise Git, debugging, testing and safe release workflows."
-                        else -> "You have completed this curriculum. Revisit difficult topics and practise on real projects."
+                        completed.size < lessons.size -> recommendation?.reason ?: "Continue with the next module."
+                        else -> recommendation?.reason ?: "You have completed this curriculum. Revisit difficult topics and practise on real projects."
                     },
                     color = Color(0xFFB6C4D5), style = MaterialTheme.typography.bodySmall
                 )
@@ -299,8 +313,9 @@ internal fun TerminalLearningScreen(profileId: String) {
                             Text(item.reason, color = Color(0xFFB6C4D5), style = MaterialTheme.typography.bodySmall)
                         }
                         if (stats.attempts > 0) {
+                            val mastery = moduleSnapshots.firstOrNull { it.id == item.id }
                             Text(
-                                "Attempts: ${stats.attempts} • Accuracy: ${stats.accuracyPercent}% • Correct streak: ${stats.streak}",
+                                "Attempts: ${stats.attempts} • Accuracy: ${stats.accuracyPercent}% • Streak: ${stats.streak} • ${mastery?.masteryLabel ?: "BUILDING EVIDENCE"}",
                                 color = Color(0xFF91A3B8), fontSize = 10.sp
                             )
                         }
