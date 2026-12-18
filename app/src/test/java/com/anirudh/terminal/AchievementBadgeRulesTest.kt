@@ -32,6 +32,30 @@ class AchievementBadgeRulesTest {
     }
 
     @Test
+    fun finalCourseBadgeDoesNotUnlockAt59Modules() {
+        val completed = (1..59).map { it.toString().padStart(2, '0') }.toSet()
+        val earned = AchievementBadgeRules.newlyEarned(completed, emptySet())
+        assertTrue(earned.none { it.id == AchievementBadgeStore.COURSE_COMPLETION.id })
+        assertTrue(earned.any { it.id == "stage_12" }.not())
+    }
+
+    @Test
+    fun finalCourseBadgeUnlocksOnlyAtAll60Modules() {
+        val completed = (1..60).map { it.toString().padStart(2, '0') }.toSet()
+        val earned = AchievementBadgeRules.newlyEarned(completed, emptySet())
+        assertTrue(earned.any { it.id == AchievementBadgeStore.COURSE_COMPLETION.id })
+        assertEquals(13, earned.size)
+    }
+
+    @Test
+    fun previouslyEarnedBadgesAreNotAwardedAgain() {
+        val completed = (1..60).map { it.toString().padStart(2, '0') }.toSet()
+        val earnedIds = (AchievementBadgeStore.STAGES + AchievementBadgeStore.COURSE_COMPLETION)
+            .map { it.id }.toSet()
+        assertTrue(AchievementBadgeRules.newlyEarned(completed, earnedIds).isEmpty())
+    }
+
+    @Test
     fun courseBadgeIsDistinctFromTheTwelveStageBadges() {
         assertEquals(12, AchievementBadgeStore.STAGES.size)
         assertTrue(AchievementBadgeStore.STAGES.none { it.id == AchievementBadgeStore.COURSE_COMPLETION.id })
