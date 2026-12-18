@@ -112,8 +112,7 @@ internal fun TerminalLearningScreen(profileId: String) {
         }
     }
     val dueReview = lessons.firstOrNull {
-        it.id in completed &&
-            (assessmentStats[it.id]?.attempts ?: 0) > 0 &&
+        (assessmentStats[it.id]?.attempts ?: 0) > 0 &&
             (assessmentStats[it.id]?.nextReviewAt ?: Long.MAX_VALUE) <= System.currentTimeMillis()
     }
     val progress = completed.size.toFloat() / lessons.size.toFloat()
