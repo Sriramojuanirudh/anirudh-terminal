@@ -23,4 +23,18 @@ class AchievementBadgeRulesTest {
             assertEquals(left.lastModule + 1, right.firstModule)
         }
     }
+    @Test
+    fun finalCourseBadgeCoversEveryModuleExactlyOnce() {
+        val finalBadge = AchievementBadgeStore.COURSE_COMPLETION
+        assertEquals("Terminal Master", finalBadge.title)
+        assertEquals(60, finalBadge.moduleIds.size)
+        assertEquals((1..60).map { it.toString().padStart(2, '0') }.toSet(), finalBadge.moduleIds)
+    }
+
+    @Test
+    fun courseBadgeIsDistinctFromTheTwelveStageBadges() {
+        assertEquals(12, AchievementBadgeStore.STAGES.size)
+        assertTrue(AchievementBadgeStore.STAGES.none { it.id == AchievementBadgeStore.COURSE_COMPLETION.id })
+        assertEquals("course_complete", AchievementBadgeStore.COURSE_COMPLETION.id)
+    }
 }
