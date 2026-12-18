@@ -243,22 +243,7 @@ internal fun TerminalLearningScreen(profileId: String, onEnableNotifications: ()
                 OutlinedButton(onClick = onEnableNotifications, modifier = Modifier.fillMaxWidth()) {
                     Text("ENABLE ACHIEVEMENT & WEEKLY TEST ALERTS", color = Color(0xFF65E6A5))
                 }
-                stageProgress.forEach { stage ->
-                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text((if (stage.isEarned) "★ " else "○ ") + stage.badge.title,
-                                color = if (stage.isEarned) Color(0xFFFFD779) else Color(0xFFD5DFEA), fontSize = 11.sp)
-                            Text(if (stage.isEarned) "EARNED" else "${stage.completedModules}/${stage.totalModules}",
-                                color = if (stage.isEarned) Color(0xFF65E6A5) else Color(0xFF91A3B8), fontSize = 10.sp)
-                        }
-                        LinearProgressIndicator(
-                            progress = { stage.completedModules.toFloat() / stage.totalModules.toFloat() },
-                            modifier = Modifier.fillMaxWidth().height(4.dp),
-                            color = if (stage.isEarned) Color(0xFFFFC857) else Color(0xFF65E6A5),
-                            trackColor = Color(0xFF26364A)
-                        )
-                    }
-                }
+                AchievementGallery(profileId = profileId, stages = stageProgress)
             }
         }
         Text("TERMINAL LEARNING PATH", color = Color(0xFF65E6A5), fontSize = 11.sp, letterSpacing = 1.5.sp)

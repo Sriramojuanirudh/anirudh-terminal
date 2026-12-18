@@ -156,6 +156,8 @@ private fun TerminalHome(profile: LocalUserProfile, model: TermuxTerminalViewMod
                     icon = { Text("⌘", fontSize = 18.sp) }, label = { Text("Terminal") })
                 NavigationBarItem(selected = selectedTab == 1, onClick = { selectedTab = 1 },
                     icon = { Text("▤", fontSize = 18.sp) }, label = { Text("Learn") })
+                NavigationBarItem(selected = selectedTab == 2, onClick = { selectedTab = 2 },
+                    icon = { Text("▣", fontSize = 18.sp) }, label = { Text("Projects") })
             }
         }
     ) { innerPadding ->
@@ -168,8 +170,14 @@ private fun TerminalHome(profile: LocalUserProfile, model: TermuxTerminalViewMod
                 horizontalArrangement = Arrangement.SpaceBetween) {
                 Column {
                     Text("ANIRUDH TERMINAL", color = Color.White, fontSize = 19.sp, letterSpacing = 1.sp)
-                    Text(if (selectedTab == 0) "ANDROID DEVELOPER ENVIRONMENT" else "BEGINNER TO ADVANCED",
-                        color = Green, fontSize = 9.sp, letterSpacing = 1.2.sp)
+                    Text(
+                        when (selectedTab) {
+                            0 -> "ANDROID DEVELOPER ENVIRONMENT"
+                            1 -> "BEGINNER TO ADVANCED"
+                            else -> "LOCAL PROJECT WORKSPACE"
+                        },
+                        color = Green, fontSize = 9.sp, letterSpacing = 1.2.sp
+                    )
                 }
                 Surface(color = Panel, shape = RoundedCornerShape(50)) {
                     Text("@${profile.username}",
@@ -179,12 +187,14 @@ private fun TerminalHome(profile: LocalUserProfile, model: TermuxTerminalViewMod
             }
             if (selectedTab == 0) {
                 TerminalPanel(model, Modifier.weight(1f))
-            } else {
+            } else if (selectedTab == 1) {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     contentPadding = PaddingValues(bottom = 88.dp)
                 ) { item { TerminalLearningScreen(profile.id, onEnableNotifications = enableNotifications) } }
+            } else {
+                ProjectWorkspaceScreen()
             }
         }
     }
