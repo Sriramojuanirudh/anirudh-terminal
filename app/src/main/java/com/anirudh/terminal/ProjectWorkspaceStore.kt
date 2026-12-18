@@ -2,6 +2,9 @@ package com.anirudh.terminal
 
 import java.io.File
 import java.io.IOException
+import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 
 internal data class WorkspaceEntry(
     val name: String,
@@ -87,14 +90,16 @@ internal class ProjectWorkspaceStore(rootDirectory: File) {
         if (!target.isFile) throw IOException("The selected file no longer exists.")
         val bytes = content.toByteArray(Charsets.UTF_8)
         if (bytes.size > MAX_TEXT_FILE_BYTES) throw IOException("Text files are limited to 1 MiB.")
-        val temporary = File(target.parentFile, ".${target.name}.anirudh-tmp")
+        val temporary = Files.createTempFile(target.parentFile.toPath(), ".anirudh-", ".tmp")
         try {
-            temporary.writeBytes(bytes)
-            if (!temporary.renameTo(target)) {
-                throw IOException("Unable to save the file. The original was preserved.")
+            Files.write(temporary, bytes)
+            try {
+                Files.move(temporary, target.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+            } catch (_: AtomicMoveNotSupportedException) {
+                Files.move(temporary, target.toPath(), StandardCopyOption.REPLACE_EXISTING)
             }
         } finally {
-            if (temporary.exists()) temporary.delete()
+            Files.deleteIfExists(temporary)
         }
     }
 
