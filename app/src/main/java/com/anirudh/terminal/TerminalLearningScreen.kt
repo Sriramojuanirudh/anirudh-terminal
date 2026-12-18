@@ -58,7 +58,7 @@ internal fun TerminalLearningScreen() {
     val completed = remember { mutableStateListOf<String>().apply {
         addAll(prefs.getStringSet("completed_lessons", emptySet()) ?: emptySet())
     } }
-    val expanded = rememberSaveable { mutableStateListOf("01") }
+    val expanded = remember { mutableStateListOf("01") }
     val answers = remember { mutableStateMapOf<String, Int>() }
     val progress = completed.size.toFloat() / lessons.size.toFloat()
 
