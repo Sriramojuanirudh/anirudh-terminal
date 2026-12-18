@@ -52,11 +52,21 @@ private val lessons = listOf(
 )
 
 @Composable
-internal fun TerminalLearningScreen() {
+internal fun TerminalLearningScreen(profileId: String) {
     val context = LocalContext.current
-    val prefs = remember { context.getSharedPreferences("terminal_learning", android.content.Context.MODE_PRIVATE) }
-    val completed = remember { mutableStateListOf<String>().apply {
-        addAll(prefs.getStringSet("completed_lessons", emptySet()) ?: emptySet())
+    val prefs = remember(profileId) {
+        context.getSharedPreferences("terminal_learning_$profileId", android.content.Context.MODE_PRIVATE)
+    }
+    val legacyPrefs = remember {
+        context.getSharedPreferences("terminal_learning", android.content.Context.MODE_PRIVATE)
+    }
+    val completed = remember(profileId) { mutableStateListOf<String>().apply {
+        val saved = prefs.getStringSet("completed_lessons", null)
+        val initial = saved ?: (legacyPrefs.getStringSet("completed_lessons", emptySet()) ?: emptySet())
+        addAll(initial)
+        if (saved == null && initial.isNotEmpty()) {
+            prefs.edit().putStringSet("completed_lessons", initial.toSet()).apply()
+        }
     } }
     val expanded = remember { mutableStateListOf("01") }
     val answers = remember { mutableStateMapOf<String, Int>() }
