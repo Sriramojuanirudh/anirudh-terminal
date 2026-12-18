@@ -1,5 +1,9 @@
 package com.anirudh.terminal
 
+private const val MIN_MASTERY_ATTEMPTS = 5
+private const val MASTERY_THRESHOLD = 80
+private const val REMEDIATION_THRESHOLD = 60
+
 /**
  * Pure, deterministic learning-domain logic. It has no Android or Compose dependencies,
  * so recommendation and mastery rules can be tested independently of the UI.
@@ -55,9 +59,6 @@ internal data class LearningRecommendation(
  * 4. Weakest module for consolidation after course completion.
  */
 internal object LearningEngine {
-    private const val MIN_MASTERY_ATTEMPTS = 5
-    private const val MASTERY_THRESHOLD = 80
-    private const val REMEDIATION_THRESHOLD = 60
 
     fun recommend(
         modules: List<LearningModuleSnapshot>,
