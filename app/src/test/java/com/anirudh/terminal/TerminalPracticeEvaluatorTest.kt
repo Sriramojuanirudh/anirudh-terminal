@@ -17,7 +17,8 @@ class TerminalPracticeEvaluatorTest {
     fun acceptsCanonicalAndAlternativeCommands() {
         val greeting = TerminalPracticeCatalog.forLesson("01")!!
         assertTrue(TerminalPracticeEvaluator.isCorrect(greeting, "echo Hello, world!"))
-        assertTrue(TerminalPracticeEvaluator.isCorrect(greeting, "  ECHO   Hello, world!  "))
+        assertTrue(TerminalPracticeEvaluator.isCorrect(greeting, "  echo   Hello, world!  "))
+        assertFalse(TerminalPracticeEvaluator.isCorrect(greeting, "ECHO Hello, world!"))
 
         val spacedPath = TerminalPracticeCatalog.forLesson("04")!!
         assertTrue(TerminalPracticeEvaluator.isCorrect(spacedPath, "cd 'My Projects'"))
@@ -43,7 +44,7 @@ class TerminalPracticeEvaluatorTest {
     }
 
     @Test
-    fun normalizesWhitespaceWithoutChangingCommandMeaning() {
+    fun normalizesWhitespaceWithoutChangingCommandCase() {
         assertEquals("git switch -c feature/docs",
             TerminalPracticeEvaluator.normalize("  git   switch -c   feature/docs  "))
     }

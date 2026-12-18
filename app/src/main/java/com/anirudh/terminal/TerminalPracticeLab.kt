@@ -105,7 +105,7 @@ internal object TerminalPracticeCatalog {
 }
 
 internal object TerminalPracticeEvaluator {
-    fun normalize(answer: String): String = answer.trim().replace(Regex("\\s+"), " ").lowercase()
+    fun normalize(answer: String): String = answer.trim().replace(Regex("\\s+"), " ")
 
     fun isCorrect(challenge: TerminalPracticeChallenge, answer: String): Boolean {
         if (answer.isBlank()) return false
