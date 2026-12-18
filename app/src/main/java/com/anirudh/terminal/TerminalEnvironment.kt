@@ -100,7 +100,54 @@ internal class TerminalEnvironment(
                 . /system/etc/mkshrc
             fi
 
-            export HISTFILE="$HOME/.pdksh_history"
+            export HISTFILE="${'
+            HISTSIZE=4096
+            PS1='anirudh$ '
+
+            alias ll='ls -l'
+            alias la='ls -A'
+            alias l='ls -CF'
+            alias ..='cd ..'
+            alias ...='cd ../..'
+            alias c='clear'
+            alias projects='cd "${'
+
+            mkcd() {
+                [ -n "$1" ] || return 2
+                mkdir -p "$1" && cd "$1"
+            }
+        """.trimIndent() + "\n"
+    }
+}
+}HOME/.pdksh_history"
+            HISTSIZE=4096
+            PS1='anirudh$ '
+
+            alias ll='ls -l'
+            alias la='ls -A'
+            alias l='ls -CF'
+            alias ..='cd ..'
+            alias ...='cd ../..'
+            alias c='clear'
+            alias projects='cd "$PROJECTS_DIR"'
+
+            mkcd() {
+                [ -n "$1" ] || return 2
+                mkdir -p "$1" && cd "$1"
+            }
+        """.trimIndent() + "\n"
+    }
+}
+}PROJECTS_DIR"'
+
+            mkcd() {
+                [ -n "$1" ] || return 2
+                mkdir -p "$1" && cd "$1"
+            }
+        """.trimIndent() + "\n"
+    }
+}
+}HOME/.pdksh_history"
             HISTSIZE=4096
             PS1='anirudh$ '
 
