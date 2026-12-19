@@ -239,6 +239,12 @@ private fun TerminalHome(profile: LocalUserProfile, model: TermuxTerminalViewMod
 
 @Composable
 private fun TerminalPanel(model: TermuxTerminalViewModel, terminalAreaModifier: Modifier) {
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text("LIVE TERMINAL", color = Green, fontSize = 10.sp, letterSpacing = 1.4.sp,
+            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+        Text("Type a command in the console below. Your shell runs locally on this device.",
+            color = Muted, fontSize = 11.sp)
+    }
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         StatusChip("DEVICE", "ANDROID")
