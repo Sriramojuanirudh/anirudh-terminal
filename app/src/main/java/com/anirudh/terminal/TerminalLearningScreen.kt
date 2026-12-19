@@ -148,6 +148,15 @@ internal fun TerminalLearningScreen(profileId: String, onEnableNotifications: ()
     val prefs = remember(profileId) {
         context.getSharedPreferences("terminal_learning_$profileId", android.content.Context.MODE_PRIVATE)
     }
+    val practicePrefs = remember(profileId) {
+        context.getSharedPreferences("terminal_practice_$profileId", android.content.Context.MODE_PRIVATE)
+    }
+    var practiceCompletedCount by remember(profileId) {
+        mutableIntStateOf(TerminalPracticeCatalog.completedCount(
+            practicePrefs.getStringSet("completed", emptySet()) ?: emptySet()
+        ))
+    }
+    var practiceLabExpanded by rememberSaveable(profileId) { mutableStateOf(false) }
     val legacyPrefs = remember {
         context.getSharedPreferences("terminal_learning", android.content.Context.MODE_PRIVATE)
     }
@@ -260,6 +269,45 @@ internal fun TerminalLearningScreen(profileId: String, onEnableNotifications: ()
                 LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth(),
                     color = Color(0xFF65E6A5), trackColor = Color(0xFF26364A))
                 Text("Answer correctly to complete a mission. Progress and XP stay on this device.", color = Color(0xFF91A3B8), fontSize = 11.sp)
+            }
+        }
+        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF101A29))) {
+            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Text("HANDS-ON PRACTICE PROGRESS", color = Color(0xFF65E6A5), fontSize = 10.sp, letterSpacing = 1.sp)
+                Text("$practiceCompletedCount of ${TerminalPracticeCatalog.challenges.size} drills passed",
+                    color = Color.White, style = MaterialTheme.typography.titleMedium)
+                LinearProgressIndicator(
+                    progress = { practiceCompletedCount.toFloat() / TerminalPracticeCatalog.challenges.size.toFloat() },
+                    modifier = Modifier.fillMaxWidth(),
+                    color = Color(0xFF65E6A5),
+                    trackColor = Color(0xFF26364A)
+                )
+                Text("Complete the hands-on challenge inside each of the first 20 modules. Answers are checked locally; commands are never executed.",
+                    color = Color(0xFF91A3B8), fontSize = 11.sp)
+            }
+        }
+        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF17263A))) {
+            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("COMMAND PRACTICE LAB", color = Color(0xFF65E6A5), fontSize = 11.sp, letterSpacing = 1.2.sp)
+                Text("20 hands-on terminal drills", color = Color.White, style = MaterialTheme.typography.titleLarge)
+                Text("Practise commands here without running them on your device. Submit an answer, reveal a hint and learn why it works.",
+                    color = Color(0xFFB6C4D5), style = MaterialTheme.typography.bodySmall)
+                Button(onClick = { practiceLabExpanded = !practiceLabExpanded }, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (practiceLabExpanded) "HIDE PRACTICE LAB ▲" else "OPEN PRACTICE LAB ▼")
+                }
+                if (practiceLabExpanded) {
+                    TerminalPracticeCatalog.challenges.forEach { challenge ->
+                        TerminalPracticePanel(
+                            profileId = profileId,
+                            challenge = challenge,
+                            onProgressChanged = {
+                                practiceCompletedCount = TerminalPracticeCatalog.completedCount(
+                                    practicePrefs.getStringSet("completed", emptySet()) ?: emptySet()
+                                )
+                            }
+                        )
+                    }
+                }
             }
         }
         lessons.forEach { item ->
