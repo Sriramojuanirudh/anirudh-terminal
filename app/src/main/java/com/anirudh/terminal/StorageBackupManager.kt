@@ -98,14 +98,14 @@ internal class StorageBackupManager(private val context: Context) {
 
     private fun addDirectory(zip: ZipOutputStream, directory: File, archivePath: String) {
         if (!directory.isDirectory) return
-        directory.walkTopDown().filter { it.isFile && !it.isSymbolicLink() }.forEach { file ->
+        directory.walkTopDown().filter { it.isFile && !java.nio.file.Files.isSymbolicLink(it.toPath()) }.forEach { file ->
             val relative = directory.toPath().relativize(file.toPath()).toString().replace(File.separatorChar, '/')
             addFile(zip, file, "$archivePath/$relative")
         }
     }
 
     private fun addFile(zip: ZipOutputStream, file: File, archivePath: String) {
-        if (!file.isFile || file.isSymbolicLink()) return
+        if (!file.isFile || java.nio.file.Files.isSymbolicLink(file.toPath())) return
         zip.putNextEntry(ZipEntry(archivePath))
         file.inputStream().use { input -> input.copyTo(zip) }
         zip.closeEntry()
