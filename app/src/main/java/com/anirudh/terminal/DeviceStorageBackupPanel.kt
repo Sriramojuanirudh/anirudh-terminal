@@ -69,6 +69,7 @@ internal fun DeviceStorageBackupPanel() {
             Text("DEVICE STORAGE & BACKUPS", color = StorageGold, fontSize = 10.sp, letterSpacing = 1.2.sp)
             Text(folderName?.let { "Backup folder: $it" } ?: "No shared backup folder selected",
                 color = Color.White, fontSize = 12.sp)
+            Text("Recommended location: Documents/AnirudhTerminal", color = StorageGold, fontSize = 10.sp)
             Text(
                 "Live projects and the terminal continue using the app's private workspace. A backup copies projects, shell configuration and learning progress into your chosen folder.",
                 color = StorageMuted, fontSize = 10.sp
