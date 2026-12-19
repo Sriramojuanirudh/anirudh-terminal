@@ -164,7 +164,6 @@ private fun TerminalHome(profile: LocalUserProfile, model: TermuxTerminalViewMod
                 onClick = { agentVisible = true },
                 containerColor = Color(0xFF0B101A),
                 contentColor = Green,
-                modifier = Modifier.semantics { androidx.compose.ui.semantics.contentDescription = "Open Anirudh Agent" }
             ) {
                 Text("A✦", color = Green, fontSize = 21.sp,
                     fontWeight = androidx.compose.ui.text.font.FontWeight.Black)
