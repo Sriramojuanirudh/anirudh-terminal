@@ -44,6 +44,15 @@ class TerminalPracticeEvaluatorTest {
     }
 
     @Test
+    fun completedCountIncludesOnlyKnownPracticeChallenges() {
+        assertEquals(0, TerminalPracticeCatalog.completedCount(emptySet()))
+        assertEquals(2, TerminalPracticeCatalog.completedCount(setOf("01", "02", "unknown")))
+        assertEquals(20, TerminalPracticeCatalog.completedCount(
+            TerminalPracticeCatalog.challenges.map { it.lessonId }.toSet()
+        ))
+    }
+
+    @Test
     fun normalizesWhitespaceWithoutChangingCommandCase() {
         assertEquals("git switch -c feature/docs",
             TerminalPracticeEvaluator.normalize("  git   switch -c   feature/docs  "))
