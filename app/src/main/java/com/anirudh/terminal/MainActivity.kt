@@ -139,6 +139,7 @@ class MainActivity : ComponentActivity() {
 private fun TerminalHome(profile: LocalUserProfile, model: TermuxTerminalViewModel = viewModel()) {
     var selectedTab by rememberSaveable { mutableStateOf(0) }
     var agentVisible by rememberSaveable { mutableStateOf(false) }
+    var commandGuideVisible by rememberSaveable { mutableStateOf(false) }
     val context = androidx.compose.ui.platform.LocalContext.current
     val notificationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     LaunchedEffect(Unit) {
@@ -159,13 +160,14 @@ private fun TerminalHome(profile: LocalUserProfile, model: TermuxTerminalViewMod
     Scaffold(
         containerColor = Background,
         floatingActionButton = {
-            ExtendedFloatingActionButton(
+            FloatingActionButton(
                 onClick = { agentVisible = true },
-                containerColor = Green,
-                contentColor = Color(0xFF17130B),
-                icon = { Text("✦", fontSize = 20.sp) },
-                text = { Text("COMMAND GUIDE", letterSpacing = 0.7.sp, fontSize = 11.sp) }
-            )
+                containerColor = Color(0xFF0B101A),
+                contentColor = Green,
+            ) {
+                Text("A✦", color = Green, fontSize = 21.sp,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.Black)
+            }
         },
         bottomBar = {
             NavigationBar(containerColor = Panel, tonalElevation = 8.dp) {
@@ -225,13 +227,23 @@ private fun TerminalHome(profile: LocalUserProfile, model: TermuxTerminalViewMod
     }
 
     if (agentVisible) {
-        AgentBottomSheet(
+        PremiumAgentSheet(
             onDismiss = { agentVisible = false },
+            onOpenCommandGuide = {
+                agentVisible = false
+                commandGuideVisible = true
+            }
+        )
+    }
+
+    if (commandGuideVisible) {
+        AgentBottomSheet(
+            onDismiss = { commandGuideVisible = false },
             connected = model.status == "CONNECTED",
             onRunExample = { command ->
                 model.send((command + "\n").toByteArray(Charsets.UTF_8))
                 selectedTab = 0
-                agentVisible = false
+                commandGuideVisible = false
             }
         )
     }
