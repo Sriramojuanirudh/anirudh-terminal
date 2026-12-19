@@ -31,9 +31,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.io.File
 
-private val WorkspaceGreen = Color(0xFF65E6A5)
-private val WorkspacePanel = Color(0xFF101A29)
-private val WorkspaceMuted = Color(0xFF91A3B8)
+private val WorkspaceGreen = Color(0xFFD8B56D)
+private val WorkspacePanel = Color(0xFF151B26)
+private val WorkspaceMuted = Color(0xFFA5ADBA)
 
 @Composable
 internal fun ProjectWorkspaceScreen() {
@@ -58,19 +58,19 @@ internal fun ProjectWorkspaceScreen() {
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Column(Modifier.weight(1f)) {
-                Text("PROJECT WORKSPACE", color = WorkspaceGreen, fontSize = 12.sp, letterSpacing = 1.2.sp)
-                Text("Create, browse and edit local projects", color = Color.White, fontSize = 16.sp)
+                Text("YOUR PROJECTS", color = WorkspaceGreen, fontSize = 11.sp, letterSpacing = 1.4.sp)
+                Text("A clean space for your code and files", color = Color.White, fontSize = 16.sp)
             }
             TextButton(onClick = { showCreateProject = true }) { Text("+ PROJECT", color = WorkspaceGreen) }
         }
 
         if (selectedProject == null) {
-            Text("YOUR PROJECTS", color = WorkspaceMuted, fontSize = 10.sp, letterSpacing = 1.sp)
+            Text("PROJECT LIBRARY", color = WorkspaceMuted, fontSize = 10.sp, letterSpacing = 1.2.sp)
             if (projects.isEmpty()) {
                 Card(colors = CardDefaults.cardColors(containerColor = WorkspacePanel)) {
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                        Text("Your workspace is empty", color = Color.White)
-                        Text("Create a project to work with files directly from the terminal.", color = WorkspaceMuted, fontSize = 12.sp)
+                        Text("Start your first project", color = Color.White)
+                        Text("Create a project to organise folders, edit text files and work from your local terminal.", color = WorkspaceMuted, fontSize = 12.sp)
                         Button(onClick = { showCreateProject = true }) { Text("CREATE FIRST PROJECT") }
                     }
                 }
@@ -171,7 +171,7 @@ internal fun ProjectWorkspaceScreen() {
             }
         }
         Text(status, color = WorkspaceMuted, fontSize = 10.sp)
-        Text("App-private storage • No GitHub account • No root access", color = WorkspaceMuted, fontSize = 9.sp)
+        Text("STORED ON THIS DEVICE  •  NO ROOT ACCESS", color = WorkspaceMuted, fontSize = 9.sp)
     }
 
     if (showCreateProject) {
