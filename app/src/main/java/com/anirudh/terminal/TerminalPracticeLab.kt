@@ -102,6 +102,9 @@ internal object TerminalPracticeCatalog {
     private val byLesson = challenges.associateBy { it.lessonId }
 
     fun forLesson(lessonId: String): TerminalPracticeChallenge? = byLesson[lessonId]
+
+    fun completedCount(completedIds: Set<String>): Int =
+        challenges.count { it.lessonId in completedIds }
 }
 
 internal object TerminalPracticeEvaluator {
@@ -115,7 +118,11 @@ internal object TerminalPracticeEvaluator {
 }
 
 @Composable
-internal fun TerminalPracticePanel(profileId: String, challenge: TerminalPracticeChallenge) {
+internal fun TerminalPracticePanel(
+    profileId: String,
+    challenge: TerminalPracticeChallenge,
+    onProgressChanged: () -> Unit
+) {
     val context = LocalContext.current
     val prefs = remember(profileId) {
         context.getSharedPreferences("terminal_practice_$profileId", android.content.Context.MODE_PRIVATE)
@@ -175,6 +182,7 @@ internal fun TerminalPracticePanel(profileId: String, challenge: TerminalPractic
                         done.add(challenge.lessonId)
                         prefs.edit().putStringSet("completed", done).apply()
                         completed = true
+                        onProgressChanged()
                     }
                 },
                 enabled = answer.isNotBlank(),
