@@ -54,23 +54,23 @@ private fun ProfileSetupScreen(
     var suggestion by rememberSaveable { mutableStateOf<String?>(null) }
 
     Box(
-        modifier = Modifier.fillMaxSize().background(Color(0xFF080D16)).padding(24.dp),
+        modifier = Modifier.fillMaxSize().background(Color(0xFF090B10)).padding(24.dp),
         contentAlignment = Alignment.Center
     ) {
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            color = Color(0xFF101A29),
+            color = Color(0xFF151B26),
             shape = RoundedCornerShape(22.dp)
         ) {
             Column(
                 modifier = Modifier.fillMaxWidth().padding(22.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text("ANIRUDH TERMINAL", color = Color(0xFF65E6A5), fontSize = 12.sp, letterSpacing = 1.5.sp)
-                Text("Create your local profile", color = Color.White, style = MaterialTheme.typography.headlineSmall)
+                Text("ANIRUDH TERMINAL", color = Color(0xFFD8B56D), fontSize = 12.sp, letterSpacing = 1.5.sp)
+                Text("Set up your workspace", color = Color.White, style = MaterialTheme.typography.headlineSmall)
                 Text(
-                    "Choose a username. Your profile is saved in this app's private internal storage and opens automatically next time.",
-                    color = Color(0xFFB6C4D5), style = MaterialTheme.typography.bodyMedium
+                    "Create a private profile for this device. Your workspace opens here next time, with your learning progress kept locally.",
+                    color = Color(0xFFC8CFD9), style = MaterialTheme.typography.bodyMedium
                 )
                 Spacer(Modifier.height(4.dp))
                 OutlinedTextField(
@@ -90,14 +90,14 @@ private fun ProfileSetupScreen(
                     Text(message!!, color = Color(0xFFFFC078), style = MaterialTheme.typography.bodySmall)
                 }
                 if (suggestion != null) {
-                    Text("Suggested available name: $suggestion", color = Color(0xFF65E6A5), fontWeight = FontWeight.SemiBold)
+                    Text("Suggested available name: $suggestion", color = Color(0xFFD8B56D), fontWeight = FontWeight.SemiBold)
                     TextButton(
                         onClick = {
                             username = suggestion.orEmpty()
                             message = null
                             suggestion = null
                         }
-                    ) { Text("USE SUGGESTED USERNAME", color = Color(0xFF65E6A5)) }
+                    ) { Text("USE SUGGESTED USERNAME", color = Color(0xFFD8B56D)) }
                 }
                 Button(
                     onClick = {
@@ -115,19 +115,19 @@ private fun ProfileSetupScreen(
                     },
                     modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFF65E6A5),
-                        contentColor = Color(0xFF07120D)
+                        containerColor = Color(0xFFD8B56D),
+                        contentColor = Color(0xFF17130B)
                     )
                 ) {
-                    Text("CREATE PROFILE", fontWeight = FontWeight.Bold)
+                    Text("CREATE MY WORKSPACE", fontWeight = FontWeight.Bold)
                 }
                 Text(
                     "Privacy: the profile registry is encrypted with an Android Keystore key. This first setup does not request access to contacts, photos, messages or other apps.",
-                    color = Color(0xFF91A3B8), style = MaterialTheme.typography.bodySmall
+                    color = Color(0xFFA5ADBA), style = MaterialTheme.typography.bodySmall
                 )
                 Text(
                     "Username availability is checked only against profiles on this phone until the optional online identity service is configured.",
-                    color = Color(0xFF91A3B8), style = MaterialTheme.typography.bodySmall
+                    color = Color(0xFFA5ADBA), style = MaterialTheme.typography.bodySmall
                 )
             }
         }
