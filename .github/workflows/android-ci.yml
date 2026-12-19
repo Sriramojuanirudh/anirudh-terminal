@@ -1,9 +1,9 @@
 name: Android CI
 on:
   push:
-    branches: [main, feature/command-practice-lab, feature/premium-interface-redesign, feature/device-storage-backup]
+    branches: [main, feature/command-practice-lab, feature/premium-interface-redesign, feature/device-storage-backup, feature/premium-offline-agent]
   pull_request:
-    branches: [main, feature/project-workspace, feature/final-course-achievement, feature/advanced-shell-performance, feature/command-practice-lab, feature/premium-interface-redesign]
+    branches: [main, feature/project-workspace, feature/final-course-achievement, feature/advanced-shell-performance, feature/command-practice-lab, feature/premium-interface-redesign, feature/device-storage-backup]
   workflow_dispatch:
   schedule:
     - cron: "0 3 * * 1"
