@@ -46,7 +46,7 @@ internal class StorageBackupManager(private val context: Context) {
             ?: root.createDirectory("Backups")
             ?: throw IOException("Could not create the Backups folder.")
 
-        val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
+        val stamp = SimpleDateFormat("yyyyMMdd-HHmmss-SSS", Locale.US).format(Date())
         val fileName = "anirudh-terminal-backup-$stamp.zip"
         val destination = backups.createFile("application/zip", fileName)
             ?: throw IOException("Could not create the backup file.")
@@ -58,7 +58,7 @@ internal class StorageBackupManager(private val context: Context) {
                 ZipOutputStream(stream).use { zip ->
                     val filesRoot = context.filesDir
                     addDirectory(zip, File(filesRoot, "projects"), "Projects")
-                    listOf(".mkshrc", ".pdksh_history", "bin", ".config", ".local").forEach { name ->
+                    listOf(".mkshrc", "bin", ".config", ".local").forEach { name ->
                         val file = File(filesRoot, name)
                         if (file.isDirectory) addDirectory(zip, file, "Terminal/$name")
                         else if (file.isFile) addFile(zip, file, "Terminal/$name")
@@ -69,7 +69,7 @@ internal class StorageBackupManager(private val context: Context) {
                         .put("backupVersion", 1)
                         .put("createdAt", System.currentTimeMillis())
                         .put("contents", listOf("Projects", "Terminal configuration", "Learning progress and achievements"))
-                        .put("privacy", "Created locally. No cloud upload. Encrypted profile registry and Android Keystore keys are intentionally excluded.")
+                        .put("privacy", "Created locally. No cloud upload. Command history, encrypted profile registry and Android Keystore keys are intentionally excluded. Review project files and shell configuration for secrets before sharing the archive.")
                     zip.putNextEntry(ZipEntry("BACKUP-INFO.json"))
                     zip.write(manifest.toString(2).toByteArray(Charsets.UTF_8))
                     zip.closeEntry()
