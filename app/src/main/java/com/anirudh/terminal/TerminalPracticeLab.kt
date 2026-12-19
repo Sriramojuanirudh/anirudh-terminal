@@ -138,7 +138,7 @@ internal fun TerminalPracticePanel(
     }
 
     Card(
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF17263A)),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF202938)),
         shape = RoundedCornerShape(12.dp)
     ) {
         Column(
@@ -146,17 +146,17 @@ internal fun TerminalPracticePanel(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("HANDS-ON PRACTICE", color = Color(0xFF65E6A5), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Text("PRACTICE DRILL", color = Color(0xFFD8B56D), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 Text(if (completed) "PASSED ✓" else "NOT YET PASSED",
-                    color = if (completed) Color(0xFF65E6A5) else Color(0xFFB6C4D5), fontSize = 9.sp)
+                    color = if (completed) Color(0xFFD8B56D) else Color(0xFFC8CFD9), fontSize = 9.sp)
             }
             Text(challenge.title, color = Color.White, fontWeight = FontWeight.SemiBold)
-            Text(challenge.prompt, color = Color(0xFFD5DFEA), fontSize = 12.sp)
+            Text(challenge.prompt, color = Color(0xFFE1E5EC), fontSize = 12.sp)
             OutlinedTextField(
                 value = answer,
                 onValueChange = { answer = it; result = null },
                 modifier = Modifier.fillMaxWidth(),
-                label = { Text("Type your command or answer") },
+                label = { Text("Enter your answer") },
                 minLines = 1,
                 maxLines = 3,
                 singleLine = false
@@ -165,7 +165,7 @@ internal fun TerminalPracticePanel(
                 TextButton(onClick = { hintVisible = !hintVisible }) {
                     Text(if (hintVisible) "HIDE HINT" else "SHOW HINT", color = Color(0xFFFFD779))
                 }
-                Text("ATTEMPTS: $attempts", color = Color(0xFF91A3B8), fontSize = 10.sp,
+                Text("ATTEMPTS: $attempts", color = Color(0xFFA5ADBA), fontSize = 10.sp,
                     modifier = Modifier.padding(top = 12.dp))
             }
             if (hintVisible) {
@@ -187,11 +187,11 @@ internal fun TerminalPracticePanel(
                 },
                 enabled = answer.isNotBlank(),
                 modifier = Modifier.fillMaxWidth()
-            ) { Text("CHECK MY ANSWER") }
+            ) { Text("CHECK ANSWER") }
             when (result) {
                 true -> {
-                    Text("Correct. You completed this practice drill.", color = Color(0xFF65E6A5), fontSize = 12.sp)
-                    Text(challenge.explanation, color = Color(0xFFD5DFEA), fontSize = 11.sp)
+                    Text("Correct. You completed this practice drill.", color = Color(0xFFD8B56D), fontSize = 12.sp)
+                    Text(challenge.explanation, color = Color(0xFFE1E5EC), fontSize = 11.sp)
                     Text("Accepted example: " + challenge.acceptedAnswers.first(),
                         color = Color(0xFFFFD779), fontSize = 10.sp)
                 }
@@ -201,7 +201,7 @@ internal fun TerminalPracticePanel(
             }
             Text(
                 "Checked on this device only. This exercise does not execute commands or upload your answer.",
-                color = Color(0xFF91A3B8), fontSize = 10.sp
+                color = Color(0xFFA5ADBA), fontSize = 10.sp
             )
         }
     }
