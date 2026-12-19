@@ -54,11 +54,11 @@ internal fun AchievementGallery(profileId: String, stages: List<LearningStagePro
     Text("YOUR ACHIEVEMENT GALLERY", color = medalGold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
     Text(
         "Earn 12 stage medals by passing each stage’s five checks. Complete all 60 modules to unlock the final course medal. Download every earned medal as a PNG.",
-        color = Color(0xFFB6C4D5), fontSize = 11.sp
+        color = Color(0xFFC8CFD9), fontSize = 11.sp
     )
     Card(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF17263A)),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF202938)),
         shape = RoundedCornerShape(16.dp)
     ) {
         Column(
@@ -72,14 +72,14 @@ internal fun AchievementGallery(profileId: String, stages: List<LearningStagePro
             Text(
                 if (courseCompletion.isEarned) "UNLOCKED • ALL 60 MODULES PASSED"
                 else "${courseCompletion.completedModules}/60 MODULES PASSED • ${60 - courseCompletion.completedModules} TO GO",
-                color = if (courseCompletion.isEarned) Color(0xFF65E6A5) else Color(0xFFB6C4D5),
+                color = if (courseCompletion.isEarned) Color(0xFFD8B56D) else Color(0xFFC8CFD9),
                 fontSize = 10.sp
             )
             LinearProgressIndicator(
                 progress = { courseCompletion.progressPercent / 100f },
                 modifier = Modifier.fillMaxWidth().height(6.dp),
-                color = if (courseCompletion.isEarned) medalGold else Color(0xFF65E6A5),
-                trackColor = Color(0xFF26364A)
+                color = if (courseCompletion.isEarned) medalGold else Color(0xFFD8B56D),
+                trackColor = Color(0xFF343B49)
             )
             if (courseCompletion.isEarned) {
                 OutlinedButton(
@@ -100,7 +100,7 @@ internal fun AchievementGallery(profileId: String, stages: List<LearningStagePro
             pair.forEach { stage ->
                 Card(
                     modifier = Modifier.weight(1f),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFF101A29)),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFF151B26)),
                     shape = RoundedCornerShape(14.dp)
                 ) {
                     Column(
@@ -118,14 +118,14 @@ internal fun AchievementGallery(profileId: String, stages: List<LearningStagePro
                         Text(
                             if (stage.isEarned) "EARNED • 5/5 PASSED"
                             else "${stage.completedModules}/${stage.totalModules} ASSESSMENTS PASSED",
-                            color = if (stage.isEarned) Color(0xFF65E6A5) else Color(0xFF91A3B8),
+                            color = if (stage.isEarned) Color(0xFFD8B56D) else Color(0xFFA5ADBA),
                             fontSize = 9.sp
                         )
                         LinearProgressIndicator(
                             progress = { stage.completedModules.toFloat() / stage.totalModules.toFloat() },
                             modifier = Modifier.fillMaxWidth().height(4.dp),
-                            color = if (stage.isEarned) medalGold else Color(0xFF65E6A5),
-                            trackColor = Color(0xFF26364A)
+                            color = if (stage.isEarned) medalGold else Color(0xFFD8B56D),
+                            trackColor = Color(0xFF343B49)
                         )
                         if (stage.isEarned) {
                             OutlinedButton(
@@ -171,9 +171,9 @@ private fun BadgeEmblem(stage: LearningStageProgress) {
             contentAlignment = Alignment.Center
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(0.dp)) {
-                Text(if (earned) (if (isCourse) "COURSE" else "STAGE") else "LOCKED", color = if (earned) Color(0xFFFFE8A3) else Color(0xFF91A3B8), fontSize = 8.sp, fontWeight = FontWeight.Bold)
-                Text(number, color = if (earned) Color.White else Color(0xFF91A3B8), fontSize = 25.sp, fontWeight = FontWeight.Black)
-                if (earned) Text("✓", color = Color(0xFF65E6A5), fontSize = 11.sp, fontWeight = FontWeight.Black)
+                Text(if (earned) (if (isCourse) "COURSE" else "STAGE") else "LOCKED", color = if (earned) Color(0xFFFFE8A3) else Color(0xFFA5ADBA), fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                Text(number, color = if (earned) Color.White else Color(0xFFA5ADBA), fontSize = 25.sp, fontWeight = FontWeight.Black)
+                if (earned) Text("✓", color = Color(0xFFD8B56D), fontSize = 11.sp, fontWeight = FontWeight.Black)
             }
         }
     }
