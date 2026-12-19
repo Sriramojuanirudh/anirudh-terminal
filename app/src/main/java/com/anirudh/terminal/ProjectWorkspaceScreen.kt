@@ -56,6 +56,7 @@ internal fun ProjectWorkspaceScreen() {
     }
 
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        DeviceStorageBackupPanel()
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Column(Modifier.weight(1f)) {
                 Text("YOUR PROJECTS", color = WorkspaceGreen, fontSize = 11.sp, letterSpacing = 1.4.sp)
