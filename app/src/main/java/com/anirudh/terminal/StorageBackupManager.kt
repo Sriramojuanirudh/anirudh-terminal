@@ -1,0 +1,118 @@
+package com.anirudh.terminal
+
+import android.content.Context
+import android.net.Uri
+import androidx.documentfile.provider.DocumentFile
+import org.json.JSONObject
+import java.io.File
+import java.io.IOException
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+
+/**
+ * Creates a user-controlled backup in a folder explicitly selected with Android's
+ * Storage Access Framework. The app's private working data remains the source of truth.
+ */
+internal class StorageBackupManager(private val context: Context) {
+    private val preferences = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+
+    fun selectedFolderUri(): Uri? =
+        preferences.getString(KEY_TREE_URI, null)?.let(Uri::parse)
+
+    fun rememberFolder(uri: Uri) {
+        preferences.edit().putString(KEY_TREE_URI, uri.toString()).apply()
+    }
+
+    fun forgetFolder() {
+        preferences.edit().remove(KEY_TREE_URI).apply()
+    }
+
+    fun folderName(): String? {
+        val uri = selectedFolderUri() ?: return null
+        return DocumentFile.fromTreeUri(context, uri)?.name
+    }
+
+    fun createBackup(): String {
+        val treeUri = selectedFolderUri()
+            ?: throw IOException("Choose an AnirudhTerminal folder first.")
+        val root = DocumentFile.fromTreeUri(context, treeUri)
+            ?: throw IOException("The selected folder is no longer available.")
+        if (!root.canWrite()) throw IOException("The selected folder is read-only. Choose another folder.")
+
+        val backups = root.findFile("Backups")?.takeIf { it.isDirectory }
+            ?: root.createDirectory("Backups")
+            ?: throw IOException("Could not create the Backups folder.")
+
+        val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
+        val fileName = "anirudh-terminal-backup-$stamp.zip"
+        val destination = backups.createFile("application/zip", fileName)
+            ?: throw IOException("Could not create the backup file.")
+
+        try {
+            val output = context.contentResolver.openOutputStream(destination.uri, "w")
+                ?: throw IOException("Could not open the backup destination.")
+            output.use { stream ->
+                ZipOutputStream(stream).use { zip ->
+                    val filesRoot = context.filesDir
+                    addDirectory(zip, File(filesRoot, "projects"), "Projects")
+                    listOf(".mkshrc", ".pdksh_history", "bin", ".config", ".local").forEach { name ->
+                        val file = File(filesRoot, name)
+                        if (file.isDirectory) addDirectory(zip, file, "Terminal/$name")
+                        else if (file.isFile) addFile(zip, file, "Terminal/$name")
+                    }
+                    addLearningPreferences(zip)
+                    val manifest = JSONObject()
+                        .put("product", "Anirudh Terminal")
+                        .put("backupVersion", 1)
+                        .put("createdAt", System.currentTimeMillis())
+                        .put("contents", listOf("Projects", "Terminal configuration", "Learning progress and achievements"))
+                        .put("privacy", "Created locally. No cloud upload. Encrypted profile registry and Android Keystore keys are intentionally excluded.")
+                    zip.putNextEntry(ZipEntry("BACKUP-INFO.json"))
+                    zip.write(manifest.toString(2).toByteArray(Charsets.UTF_8))
+                    zip.closeEntry()
+                }
+            }
+        } catch (error: Exception) {
+            destination.delete()
+            throw error
+        }
+        return destination.uri.toString()
+    }
+
+    private fun addLearningPreferences(zip: ZipOutputStream) {
+        val directory = File(context.applicationInfo.dataDir, "shared_prefs")
+        directory.listFiles()?.filter { file ->
+            file.isFile && (
+                file.name.startsWith("terminal_assessment_") ||
+                file.name.startsWith("terminal_achievements_") ||
+                file.name.startsWith("terminal_practice_") ||
+                file.name == "terminal_preferences.xml"
+            )
+        }?.sortedBy { it.name }?.forEach { file ->
+            addFile(zip, file, "Learning/" + file.name)
+        }
+    }
+
+    private fun addDirectory(zip: ZipOutputStream, directory: File, archivePath: String) {
+        if (!directory.isDirectory) return
+        directory.walkTopDown().filter { it.isFile && !it.isSymbolicLink() }.forEach { file ->
+            val relative = directory.toPath().relativize(file.toPath()).toString().replace(File.separatorChar, '/')
+            addFile(zip, file, "$archivePath/$relative")
+        }
+    }
+
+    private fun addFile(zip: ZipOutputStream, file: File, archivePath: String) {
+        if (!file.isFile || file.isSymbolicLink()) return
+        zip.putNextEntry(ZipEntry(archivePath))
+        file.inputStream().use { input -> input.copyTo(zip) }
+        zip.closeEntry()
+    }
+
+    private companion object {
+        const val PREFERENCES = "anirudh_storage"
+        const val KEY_TREE_URI = "selected_tree_uri"
+    }
+}
