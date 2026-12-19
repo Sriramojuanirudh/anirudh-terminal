@@ -156,6 +156,7 @@ internal fun TerminalLearningScreen(profileId: String, onEnableNotifications: ()
             practicePrefs.getStringSet("completed", emptySet()) ?: emptySet()
         ))
     }
+    var practiceLabExpanded by rememberSaveable(profileId) { mutableStateOf(false) }
     val legacyPrefs = remember {
         context.getSharedPreferences("terminal_learning", android.content.Context.MODE_PRIVATE)
     }
@@ -285,6 +286,30 @@ internal fun TerminalLearningScreen(profileId: String, onEnableNotifications: ()
                     color = Color(0xFF91A3B8), fontSize = 11.sp)
             }
         }
+        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF17263A))) {
+            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("COMMAND PRACTICE LAB", color = Color(0xFF65E6A5), fontSize = 11.sp, letterSpacing = 1.2.sp)
+                Text("20 hands-on terminal drills", color = Color.White, style = MaterialTheme.typography.titleLarge)
+                Text("Practise commands here without running them on your device. Submit an answer, reveal a hint and learn why it works.",
+                    color = Color(0xFFB6C4D5), style = MaterialTheme.typography.bodySmall)
+                Button(onClick = { practiceLabExpanded = !practiceLabExpanded }, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (practiceLabExpanded) "HIDE PRACTICE LAB ▲" else "OPEN PRACTICE LAB ▼")
+                }
+                if (practiceLabExpanded) {
+                    TerminalPracticeCatalog.challenges.forEach { challenge ->
+                        TerminalPracticePanel(
+                            profileId = profileId,
+                            challenge = challenge,
+                            onProgressChanged = {
+                                practiceCompletedCount = TerminalPracticeCatalog.completedCount(
+                                    practicePrefs.getStringSet("completed", emptySet()) ?: emptySet()
+                                )
+                            }
+                        )
+                    }
+                }
+            }
+        }
         lessons.forEach { item ->
             val done = item.id in completed
             val open = item.id in expanded
@@ -306,17 +331,6 @@ internal fun TerminalLearningScreen(profileId: String, onEnableNotifications: ()
                         }
                         Text("PRACTICE", color = Color(0xFF65E6A5), fontSize = 10.sp)
                         Text(item.practice, color = Color(0xFFB6C4D5), style = MaterialTheme.typography.bodySmall)
-                        TerminalPracticeCatalog.forLesson(item.id)?.let { challenge ->
-                            TerminalPracticePanel(
-                                profileId = profileId,
-                                challenge = challenge,
-                                onProgressChanged = {
-                                    practiceCompletedCount = TerminalPracticeCatalog.completedCount(
-                                        practicePrefs.getStringSet("completed", emptySet()) ?: emptySet()
-                                    )
-                                }
-                            )
-                        }
                         Text("KNOWLEDGE CHECK", color = Color(0xFF65E6A5), fontSize = 10.sp)
                         Text(item.question, color = Color.White)
                         item.options.forEachIndexed { index, option ->
