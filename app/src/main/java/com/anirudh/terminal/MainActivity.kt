@@ -185,14 +185,23 @@ private fun TerminalHome(profile: LocalUserProfile, model: TermuxTerminalViewMod
                 modifier = Modifier
                     .offset { IntOffset(agentOffsetX.roundToInt(), agentOffsetY.roundToInt()) }
                     .pointerInput(maxDragX, maxDragY) {
-                        detectDragGestures { change, dragAmount ->
+                        detectDragGestures(
+                            onDragEnd = {
+                                agentPositionPrefs.edit()
+                                    .putFloat("offset_x", agentOffsetX)
+                                    .putFloat("offset_y", agentOffsetY)
+                                    .apply()
+                            },
+                            onDragCancel = {
+                                agentPositionPrefs.edit()
+                                    .putFloat("offset_x", agentOffsetX)
+                                    .putFloat("offset_y", agentOffsetY)
+                                    .apply()
+                            }
+                        ) { change, dragAmount ->
                             change.consume()
                             agentOffsetX = (agentOffsetX + dragAmount.x).coerceIn(-maxDragX, 0f)
                             agentOffsetY = (agentOffsetY + dragAmount.y).coerceIn(-maxDragY, 0f)
-                            agentPositionPrefs.edit()
-                                .putFloat("offset_x", agentOffsetX)
-                                .putFloat("offset_y", agentOffsetY)
-                                .apply()
                         }
                     },
                 containerColor = Color(0xFF0B101A),
