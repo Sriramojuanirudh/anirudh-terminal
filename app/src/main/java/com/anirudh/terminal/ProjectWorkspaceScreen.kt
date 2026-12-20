@@ -18,10 +18,12 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -29,6 +31,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 
 private val WorkspaceGreen = Color(0xFFD8B56D)
@@ -48,11 +53,29 @@ internal fun ProjectWorkspaceScreen() {
     var editorText by rememberSaveable { mutableStateOf("") }
     var status by rememberSaveable { mutableStateOf("Projects stay on this device.") }
     var showCreateProject by rememberSaveable { mutableStateOf(false) }
+    var projects by remember { mutableStateOf<List<String>>(emptyList()) }
+    var entries by remember { mutableStateOf<List<WorkspaceEntry>>(emptyList()) }
+    var loading by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
 
-    val projects = remember(refresh) { store.listProjects() }
-    val entries = remember(refresh, selectedProject, currentDirectory) {
-        selectedProject?.let { runCatching { store.listEntries(it, currentDirectory) }.getOrDefault(emptyList()) }
-            ?: emptyList()
+    LaunchedEffect(refresh) {
+        loading = true
+        val result = withContext(Dispatchers.IO) { runCatching { store.listProjects() } }
+        result.onSuccess { projects = it }.onFailure { status = it.message ?: "Could not load projects." }
+        loading = false
+    }
+    LaunchedEffect(refresh, selectedProject, currentDirectory) {
+        val project = selectedProject
+        if (project == null) {
+            entries = emptyList()
+        } else {
+            loading = true
+            val result = withContext(Dispatchers.IO) {
+                runCatching { store.listEntries(project, currentDirectory) }
+            }
+            result.onSuccess { entries = it }.onFailure { status = it.message ?: "Could not load this folder." }
+            loading = false
+        }
     }
 
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -67,7 +90,9 @@ internal fun ProjectWorkspaceScreen() {
 
         if (selectedProject == null) {
             Text("PROJECT LIBRARY", color = WorkspaceMuted, fontSize = 10.sp, letterSpacing = 1.2.sp)
-            if (projects.isEmpty()) {
+            if (loading && projects.isEmpty()) {
+                Text("Loading projects…", color = WorkspaceMuted, fontSize = 12.sp)
+            } else if (projects.isEmpty()) {
                 Card(colors = CardDefaults.cardColors(containerColor = WorkspacePanel)) {
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                         Text("Start your first project", color = Color.White)
@@ -119,14 +144,22 @@ internal fun ProjectWorkspaceScreen() {
                 )
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     TextButton(onClick = {
-                        runCatching { store.createFile(selectedProject!!, joinWorkspacePath(currentDirectory, newEntryName)) }
-                            .onSuccess { status = "File created."; newEntryName = ""; refresh++ }
-                            .onFailure { status = it.message ?: "Could not create file." }
+                        val project = selectedProject ?: return@TextButton
+                        val path = joinWorkspacePath(currentDirectory, newEntryName)
+                        scope.launch {
+                            val result = withContext(Dispatchers.IO) { runCatching { store.createFile(project, path) } }
+                            result.onSuccess { status = "File created."; newEntryName = ""; refresh++ }
+                                .onFailure { status = it.message ?: "Could not create file." }
+                        }
                     }, enabled = newEntryName.isNotBlank()) { Text("FILE", color = WorkspaceGreen) }
                     TextButton(onClick = {
-                        runCatching { store.createDirectory(selectedProject!!, joinWorkspacePath(currentDirectory, newEntryName)) }
-                            .onSuccess { status = "Folder created."; newEntryName = ""; refresh++ }
-                            .onFailure { status = it.message ?: "Could not create folder." }
+                        val project = selectedProject ?: return@TextButton
+                        val path = joinWorkspacePath(currentDirectory, newEntryName)
+                        scope.launch {
+                            val result = withContext(Dispatchers.IO) { runCatching { store.createDirectory(project, path) } }
+                            result.onSuccess { status = "Folder created."; newEntryName = ""; refresh++ }
+                                .onFailure { status = it.message ?: "Could not create folder." }
+                        }
                     }, enabled = newEntryName.isNotBlank()) { Text("FOLDER", color = WorkspaceGreen) }
                 }
             }
@@ -138,9 +171,15 @@ internal fun ProjectWorkspaceScreen() {
                                 if (entry.isDirectory) {
                                     currentDirectory = entry.relativePath
                                 } else {
-                                    runCatching { store.readText(selectedProject!!, entry.relativePath) }
-                                        .onSuccess { editorPath = entry.relativePath; editorText = it }
-                                        .onFailure { status = it.message ?: "Unable to open file." }
+                                    val project = selectedProject ?: return@clickable
+                                    scope.launch {
+                                        status = "Opening file…"
+                                        val result = withContext(Dispatchers.IO) {
+                                            runCatching { store.readText(project, entry.relativePath) }
+                                        }
+                                        result.onSuccess { editorPath = entry.relativePath; editorText = it; status = "File opened." }
+                                            .onFailure { status = it.message ?: "Unable to open file." }
+                                    }
                                 }
                             }.padding(vertical = 10.dp, horizontal = 8.dp),
                             horizontalArrangement = Arrangement.SpaceBetween
@@ -165,9 +204,17 @@ internal fun ProjectWorkspaceScreen() {
                     minLines = 8
                 )
                 Button(onClick = {
-                    runCatching { store.writeText(selectedProject!!, editorPath!!, editorText) }
-                        .onSuccess { status = "File saved."; refresh++ }
-                        .onFailure { status = it.message ?: "Unable to save file." }
+                    val project = selectedProject ?: return@Button
+                    val path = editorPath ?: return@Button
+                    val content = editorText
+                    scope.launch {
+                        status = "Saving file…"
+                        val result = withContext(Dispatchers.IO) {
+                            runCatching { store.writeText(project, path, content) }
+                        }
+                        result.onSuccess { status = "File saved."; refresh++ }
+                            .onFailure { status = it.message ?: "Unable to save file." }
+                    }
                 }, modifier = Modifier.fillMaxWidth()) { Text("SAVE FILE") }
             }
         }
@@ -190,8 +237,10 @@ internal fun ProjectWorkspaceScreen() {
             },
             confirmButton = {
                 TextButton(onClick = {
-                    runCatching { store.createProject(newProjectName.trim()) }
-                        .onSuccess {
+                    val name = newProjectName.trim()
+                    scope.launch {
+                        val result = withContext(Dispatchers.IO) { runCatching { store.createProject(name) } }
+                        result.onSuccess {
                             status = "Project created."
                             selectedProject = it.name
                             currentDirectory = ""
@@ -199,6 +248,7 @@ internal fun ProjectWorkspaceScreen() {
                             refresh++
                             showCreateProject = false
                         }.onFailure { status = it.message ?: "Could not create project." }
+                    }
                 }, enabled = newProjectName.isNotBlank()) { Text("CREATE") }
             },
             dismissButton = {
