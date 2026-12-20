@@ -3,7 +3,7 @@ on:
   push:
     branches: [main, feature/command-practice-lab, feature/premium-interface-redesign, feature/device-storage-backup, feature/premium-offline-agent, feature/performance-optimization, feature/async-startup-terminal]
   pull_request:
-    branches: [main, feature/project-workspace, feature/final-course-achievement, feature/advanced-shell-performance, feature/command-practice-lab, feature/premium-interface-redesign, feature/device-storage-backup, feature/performance-optimization]
+    branches: [main, feature/project-workspace, feature/final-course-achievement, feature/advanced-shell-performance, feature/command-practice-lab, feature/premium-interface-redesign, feature/device-storage-backup, feature/performance-optimization, feature/async-startup-terminal]
   workflow_dispatch:
   schedule:
     - cron: "30 3 * * 1"
