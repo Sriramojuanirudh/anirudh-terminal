@@ -9,6 +9,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
@@ -21,9 +22,12 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.roundToInt
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.work.Constraints
@@ -139,7 +143,17 @@ class MainActivity : ComponentActivity() {
 private fun TerminalHome(profile: LocalUserProfile, model: TermuxTerminalViewModel = viewModel()) {
     var selectedTab by rememberSaveable { mutableStateOf(0) }
     var agentVisible by rememberSaveable { mutableStateOf(false) }
+    var commandGuideVisible by rememberSaveable { mutableStateOf(false) }
     val context = androidx.compose.ui.platform.LocalContext.current
+    val agentPositionPrefs = remember(context) {
+        context.getSharedPreferences("anirudh_agent_launcher", android.content.Context.MODE_PRIVATE)
+    }
+    var agentOffsetX by rememberSaveable {
+        mutableFloatStateOf(agentPositionPrefs.getFloat("offset_x", 0f))
+    }
+    var agentOffsetY by rememberSaveable {
+        mutableFloatStateOf(agentPositionPrefs.getFloat("offset_y", 0f))
+    }
     val notificationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     LaunchedEffect(Unit) {
         TerminalNotifications.ensureChannels(context)
@@ -156,16 +170,37 @@ private fun TerminalHome(profile: LocalUserProfile, model: TermuxTerminalViewMod
         }
     }
 
-    Scaffold(
+    BoxWithConstraints {
+        val maxDragX = with(androidx.compose.ui.platform.LocalDensity.current) {
+            (maxWidth - 76.dp).coerceAtLeast(0.dp).toPx()
+        }
+        val maxDragY = with(androidx.compose.ui.platform.LocalDensity.current) {
+            (maxHeight - 160.dp).coerceAtLeast(0.dp).toPx()
+        }
+        Scaffold(
         containerColor = Background,
         floatingActionButton = {
-            ExtendedFloatingActionButton(
+            FloatingActionButton(
                 onClick = { agentVisible = true },
-                containerColor = Green,
-                contentColor = Color(0xFF17130B),
-                icon = { Text("✦", fontSize = 20.sp) },
-                text = { Text("COMMAND GUIDE", letterSpacing = 0.7.sp, fontSize = 11.sp) }
-            )
+                modifier = Modifier
+                    .offset { IntOffset(agentOffsetX.roundToInt(), agentOffsetY.roundToInt()) }
+                    .pointerInput(maxDragX, maxDragY) {
+                        detectDragGestures { change, dragAmount ->
+                            change.consume()
+                            agentOffsetX = (agentOffsetX + dragAmount.x).coerceIn(-maxDragX, 0f)
+                            agentOffsetY = (agentOffsetY + dragAmount.y).coerceIn(-maxDragY, 0f)
+                            agentPositionPrefs.edit()
+                                .putFloat("offset_x", agentOffsetX)
+                                .putFloat("offset_y", agentOffsetY)
+                                .apply()
+                        }
+                    },
+                containerColor = Color(0xFF0B101A),
+                contentColor = Green,
+            ) {
+                Text("A✦", color = Green, fontSize = 21.sp,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.Black)
+            }
         },
         bottomBar = {
             NavigationBar(containerColor = Panel, tonalElevation = 8.dp) {
@@ -222,16 +257,27 @@ private fun TerminalHome(profile: LocalUserProfile, model: TermuxTerminalViewMod
                 ProjectWorkspaceScreen()
             }
         }
+        }
     }
 
     if (agentVisible) {
-        AgentBottomSheet(
+        PremiumAgentSheet(
             onDismiss = { agentVisible = false },
+            onOpenCommandGuide = {
+                agentVisible = false
+                commandGuideVisible = true
+            }
+        )
+    }
+
+    if (commandGuideVisible) {
+        AgentBottomSheet(
+            onDismiss = { commandGuideVisible = false },
             connected = model.status == "CONNECTED",
             onRunExample = { command ->
                 model.send((command + "\n").toByteArray(Charsets.UTF_8))
                 selectedTab = 0
-                agentVisible = false
+                commandGuideVisible = false
             }
         )
     }
