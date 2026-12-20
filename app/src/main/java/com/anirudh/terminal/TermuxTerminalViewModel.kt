@@ -26,6 +26,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.nio.charset.StandardCharsets
 import java.io.File
+import java.util.concurrent.atomic.AtomicBoolean
 
 private const val MIN_TERMINAL_FONT_SIZE = 8
 private const val MAX_TERMINAL_FONT_SIZE = 32
@@ -56,13 +57,23 @@ internal class TermuxTerminalViewModel(application: Application) : AndroidViewMo
     @Volatile private var session: TerminalSession? = null
     private var terminalView: TerminalView? = null
     @Volatile private var shuttingDown = false
+    private val screenUpdatePending = AtomicBoolean(false)
+    private val connectedNotified = AtomicBoolean(false)
+
+    private fun scheduleTerminalRefresh() {
+        if (!screenUpdatePending.compareAndSet(false, true)) return
+        mainHandler.post {
+            screenUpdatePending.set(false)
+            if (!shuttingDown) terminalView?.onScreenUpdated()
+        }
+    }
 
     private val sessionClient = object : TerminalSessionClient {
         override fun onTextChanged(changedSession: TerminalSession) {
-            if (changedSession.getPid() > 0) {
+            if (changedSession.getPid() > 0 && connectedNotified.compareAndSet(false, true)) {
                 mainHandler.post { if (!shuttingDown) status = "CONNECTED" }
             }
-            mainHandler.post { terminalView?.onScreenUpdated() }
+            scheduleTerminalRefresh()
         }
         override fun onTitleChanged(changedSession: TerminalSession) {
             val newTitle = changedSession.getTitle() ?: "ANIRUDH TERMINAL"
@@ -87,7 +98,7 @@ internal class TermuxTerminalViewModel(application: Application) : AndroidViewMo
         }
         override fun onBell(session: TerminalSession) = Unit
         override fun onColorsChanged(session: TerminalSession) {
-            mainHandler.post { terminalView?.invalidate() }
+            scheduleTerminalRefresh()
         }
         override fun onTerminalCursorStateChange(state: Boolean) {
             mainHandler.post { terminalView?.setTerminalCursorBlinkerState(state, true) }

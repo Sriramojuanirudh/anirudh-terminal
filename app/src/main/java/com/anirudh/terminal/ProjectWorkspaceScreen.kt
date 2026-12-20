@@ -55,26 +55,27 @@ internal fun ProjectWorkspaceScreen() {
     var showCreateProject by rememberSaveable { mutableStateOf(false) }
     var projects by remember { mutableStateOf<List<String>>(emptyList()) }
     var entries by remember { mutableStateOf<List<WorkspaceEntry>>(emptyList()) }
-    var loading by remember { mutableStateOf(false) }
+    var projectsLoading by remember { mutableStateOf(false) }
+    var entriesLoading by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(refresh) {
-        loading = true
+        projectsLoading = true
         val result = withContext(Dispatchers.IO) { runCatching { store.listProjects() } }
         result.onSuccess { projects = it }.onFailure { status = it.message ?: "Could not load projects." }
-        loading = false
+        projectsLoading = false
     }
     LaunchedEffect(refresh, selectedProject, currentDirectory) {
         val project = selectedProject
         if (project == null) {
             entries = emptyList()
         } else {
-            loading = true
+            entriesLoading = true
             val result = withContext(Dispatchers.IO) {
                 runCatching { store.listEntries(project, currentDirectory) }
             }
             result.onSuccess { entries = it }.onFailure { status = it.message ?: "Could not load this folder." }
-            loading = false
+            entriesLoading = false
         }
     }
 
@@ -90,7 +91,7 @@ internal fun ProjectWorkspaceScreen() {
 
         if (selectedProject == null) {
             Text("PROJECT LIBRARY", color = WorkspaceMuted, fontSize = 10.sp, letterSpacing = 1.2.sp)
-            if (loading && projects.isEmpty()) {
+            if (projectsLoading && projects.isEmpty()) {
                 Text("Loading projects…", color = WorkspaceMuted, fontSize = 12.sp)
             } else if (projects.isEmpty()) {
                 Card(colors = CardDefaults.cardColors(containerColor = WorkspacePanel)) {
@@ -162,6 +163,9 @@ internal fun ProjectWorkspaceScreen() {
                         }
                     }, enabled = newEntryName.isNotBlank()) { Text("FOLDER", color = WorkspaceGreen) }
                 }
+            }
+            if (entriesLoading && entries.isEmpty()) {
+                Text("Loading folder…", color = WorkspaceMuted, fontSize = 12.sp)
             }
             if (editorPath == null) {
                 LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {

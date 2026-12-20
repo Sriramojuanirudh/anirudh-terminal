@@ -15,6 +15,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,8 +40,12 @@ internal fun DeviceStorageBackupPanel() {
     val context = LocalContext.current
     val manager = remember(context) { StorageBackupManager(context) }
     val scope = rememberCoroutineScope()
-    var folderName by remember { mutableStateOf(manager.folderName()) }
+    var folderName by remember { mutableStateOf<String?>(null) }
     var status by rememberSaveable { mutableStateOf("Choose a folder for portable backups on this phone.") }
+
+    LaunchedEffect(manager) {
+        folderName = withContext(Dispatchers.IO) { manager.folderName() }
+    }
 
     val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) {
@@ -50,8 +55,14 @@ internal fun DeviceStorageBackupPanel() {
                     Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
                 )
                 manager.rememberFolder(uri)
-                folderName = manager.folderName()
-                status = "Folder connected. Your data remains on this device."
+                folderName = null
+                status = "Checking selected folder…"
+                scope.launch {
+                    val selectedName = withContext(Dispatchers.IO) { manager.folderName() }
+                    folderName = selectedName
+                    status = if (selectedName != null) "Folder connected. Your data remains on this device."
+                        else "The selected folder could not be read."
+                }
             }.onFailure {
                 status = it.message ?: "Could not connect that folder."
             }
