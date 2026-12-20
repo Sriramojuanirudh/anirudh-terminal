@@ -157,6 +157,7 @@ internal fun TerminalLearningScreen(profileId: String, onEnableNotifications: ()
         ))
     }
     var practiceLabExpanded by rememberSaveable(profileId) { mutableStateOf(false) }
+    var practiceIndex by rememberSaveable(profileId) { mutableIntStateOf(0) }
     val legacyPrefs = remember {
         context.getSharedPreferences("terminal_learning", android.content.Context.MODE_PRIVATE)
     }
@@ -215,7 +216,8 @@ internal fun TerminalLearningScreen(profileId: String, onEnableNotifications: ()
     val learnerLevel = (xp / 150) + 1
     val xpIntoLevel = xp % 150
 
-    Column(Modifier.fillMaxWidth().padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    LazyColumn(Modifier.fillMaxWidth().padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item { Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("YOUR LEARNING JOURNEY", color = Color(0xFFD8B56D), fontSize = 11.sp, letterSpacing = 1.5.sp)
         Text("Build skills. Prove your progress.", color = Color.White, style = MaterialTheme.typography.headlineSmall)
         Text("A guided 60-module path from your first command to advanced developer workflows. Learn a concept, practise safely and check what you understand.",
@@ -296,21 +298,31 @@ internal fun TerminalLearningScreen(profileId: String, onEnableNotifications: ()
                     Text(if (practiceLabExpanded) "CLOSE PRACTICE STUDIO" else "START PRACTISING")
                 }
                 if (practiceLabExpanded) {
-                    TerminalPracticeCatalog.challenges.forEach { challenge ->
-                        TerminalPracticePanel(
-                            profileId = profileId,
-                            challenge = challenge,
-                            onProgressChanged = {
-                                practiceCompletedCount = TerminalPracticeCatalog.completedCount(
-                                    practicePrefs.getStringSet("completed", emptySet()) ?: emptySet()
-                                )
-                            }
-                        )
+                    val challenges = TerminalPracticeCatalog.challenges
+                    val challenge = challenges[practiceIndex.coerceIn(0, challenges.lastIndex)]
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        TextButton(onClick = { practiceIndex = (practiceIndex - 1).coerceAtLeast(0) }, enabled = practiceIndex > 0) {
+                            Text("PREVIOUS", color = Color(0xFFD8B56D))
+                        }
+                        Text("${practiceIndex + 1} / ${challenges.size}", color = Color(0xFFC8CFD9), modifier = Modifier.padding(top = 12.dp))
+                        TextButton(onClick = { practiceIndex = (practiceIndex + 1).coerceAtMost(challenges.lastIndex) }, enabled = practiceIndex < challenges.lastIndex) {
+                            Text("NEXT", color = Color(0xFFD8B56D))
+                        }
                     }
+                    TerminalPracticePanel(
+                        profileId = profileId,
+                        challenge = challenge,
+                        onProgressChanged = {
+                            practiceCompletedCount = TerminalPracticeCatalog.completedCount(
+                                practicePrefs.getStringSet("completed", emptySet()) ?: emptySet()
+                            )
+                        }
+                    )
                 }
             }
         }
-        lessons.forEach { item ->
+        } }
+        items(lessons, key = { it.id }) { item ->
             val done = item.id in completed
             val open = item.id in expanded
             Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF151B26))) {
@@ -385,6 +397,7 @@ internal fun TerminalLearningScreen(profileId: String, onEnableNotifications: ()
                 }
             }
         }
+        item { Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF151B26))) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("5 GOLDEN RULES", color = Color(0xFFD8B56D), fontSize = 11.sp)
@@ -399,5 +412,6 @@ internal fun TerminalLearningScreen(profileId: String, onEnableNotifications: ()
         }
         Text("The examples are educational. The app's Android /system/bin/sh is not PowerShell, CMD, Zsh or Bash; command availability and permissions vary by device.",
             color = Color(0xFFA5ADBA), fontSize = 11.sp)
+        } }
     }
 }
