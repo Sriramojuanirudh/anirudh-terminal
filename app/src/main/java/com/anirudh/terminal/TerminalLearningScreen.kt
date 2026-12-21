@@ -156,7 +156,7 @@ internal fun TerminalLearningScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val submitting = remember { mutableStateMapOf<String, Boolean>() }
-    var assessmentSaveError by rememberSaveable { mutableStateOf<String?>(null) }
+    val assessmentSaveErrors = remember { mutableStateMapOf<String, String>() }
     val prefs = remember(profileId) {
         context.getSharedPreferences("terminal_learning_$profileId", android.content.Context.MODE_PRIVATE)
     }
@@ -401,7 +401,7 @@ internal fun TerminalLearningScreen(
                                 if (selectedAnswer != null && submitting[item.id] != true) {
                                     val correct = selectedAnswer == item.correct
                                     submitting[item.id] = true
-                                    assessmentSaveError = null
+                                    assessmentSaveErrors.remove(item.id)
                                     scope.launch {
                                         try {
                                             val updatedStats = withContext(Dispatchers.IO) {
@@ -417,7 +417,7 @@ internal fun TerminalLearningScreen(
                                             }
                                             submitted[item.id] = true
                                         } catch (error: Exception) {
-                                            assessmentSaveError = error.message ?: "Could not save this assessment. Try again."
+                                            assessmentSaveErrors[item.id] = error.message ?: "Could not save this assessment. Try again."
                                         } finally {
                                             submitting[item.id] = false
                                         }
@@ -429,7 +429,7 @@ internal fun TerminalLearningScreen(
                         ) {
                             Text(if (submitting[item.id] == true) "SAVING…" else if (done) "CHECK KNOWLEDGE AGAIN" else "SUBMIT ANSWER")
                         }
-                        assessmentSaveError?.let { Text(it, color = Color(0xFFFFC078), fontSize = 11.sp) }
+                        assessmentSaveErrors[item.id]?.let { Text(it, color = Color(0xFFFFC078), fontSize = 11.sp) }
                     }
                 }
             }
