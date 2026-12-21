@@ -142,6 +142,9 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun TerminalHome(profile: LocalUserProfile, model: TermuxTerminalViewModel = viewModel()) {
     var selectedTab by rememberSaveable { mutableStateOf(0) }
+    var learningVisited by rememberSaveable { mutableStateOf(false) }
+    var projectsVisited by rememberSaveable { mutableStateOf(false) }
+    var networkLabVisited by rememberSaveable { mutableStateOf(false) }
     var agentVisible by rememberSaveable { mutableStateOf(false) }
     var commandGuideVisible by rememberSaveable { mutableStateOf(false) }
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -155,6 +158,12 @@ private fun TerminalHome(profile: LocalUserProfile, model: TermuxTerminalViewMod
         mutableFloatStateOf(agentPositionPrefs.getFloat("offset_y", 0f))
     }
     val notificationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    LaunchedEffect(selectedTab) {
+        if (selectedTab == 1) learningVisited = true
+        if (selectedTab == 2) projectsVisited = true
+        if (selectedTab == 3) networkLabVisited = true
+        model.setTerminalVisible(selectedTab == 0)
+    }
     LaunchedEffect(Unit) {
         TerminalNotifications.ensureChannels(context)
         val request = PeriodicWorkRequestBuilder<WeeklyQualityCheckWorker>(24, TimeUnit.HOURS)
@@ -219,6 +228,8 @@ private fun TerminalHome(profile: LocalUserProfile, model: TermuxTerminalViewMod
                     icon = { Text("▤", fontSize = 18.sp) }, label = { Text("Learn") })
                 NavigationBarItem(selected = selectedTab == 2, onClick = { selectedTab = 2 },
                     icon = { Text("▣", fontSize = 18.sp) }, label = { Text("Projects") })
+                NavigationBarItem(selected = selectedTab == 3, onClick = { selectedTab = 3 },
+                    icon = { Text("⌁", fontSize = 18.sp) }, label = { Text("Lab") })
             }
         }
     ) { innerPadding ->
@@ -254,16 +265,31 @@ private fun TerminalHome(profile: LocalUserProfile, model: TermuxTerminalViewMod
                     }
                 }
             }
-            if (selectedTab == 0) {
-                TerminalPanel(model, Modifier.weight(1f))
-            } else if (selectedTab == 1) {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    contentPadding = PaddingValues(bottom = 88.dp)
-                ) { item { TerminalLearningScreen(profile.id, onEnableNotifications = enableNotifications) } }
-            } else {
-                ProjectWorkspaceScreen()
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                Box(Modifier.then(if (selectedTab == 0) Modifier.fillMaxSize() else Modifier.size(0.dp))) {
+                    Column(Modifier.fillMaxSize()) {
+                        TerminalPanel(model, Modifier.weight(1f))
+                    }
+                }
+                if (learningVisited) {
+                    Box(Modifier.then(if (selectedTab == 1) Modifier.fillMaxSize() else Modifier.size(0.dp))) {
+                        TerminalLearningScreen(
+                            profile.id,
+                            modifier = Modifier.fillMaxSize(),
+                            onEnableNotifications = enableNotifications
+                        )
+                    }
+                }
+                if (projectsVisited) {
+                    Box(Modifier.then(if (selectedTab == 2) Modifier.fillMaxSize() else Modifier.size(0.dp))) {
+                        ProjectWorkspaceScreen()
+                    }
+                }
+                if (networkLabVisited) {
+                    Box(Modifier.then(if (selectedTab == 3) Modifier.fillMaxSize() else Modifier.size(0.dp))) {
+                        NetworkLabScreen()
+                    }
+                }
             }
         }
         }
