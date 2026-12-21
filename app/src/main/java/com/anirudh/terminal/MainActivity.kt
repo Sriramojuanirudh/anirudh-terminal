@@ -142,9 +142,9 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun TerminalHome(profile: LocalUserProfile, model: TermuxTerminalViewModel = viewModel()) {
     var selectedTab by rememberSaveable { mutableStateOf(0) }
-    var learningVisited by rememberSaveable { mutableStateOf(false) }
-    var projectsVisited by rememberSaveable { mutableStateOf(false) }
-    var networkLabVisited by rememberSaveable { mutableStateOf(false) }
+    var learningVisited by remember { mutableStateOf(false) }
+    var projectsVisited by remember { mutableStateOf(false) }
+    var networkLabVisited by remember { mutableStateOf(false) }
     var agentVisible by rememberSaveable { mutableStateOf(false) }
     var commandGuideVisible by rememberSaveable { mutableStateOf(false) }
     val context = androidx.compose.ui.platform.LocalContext.current
