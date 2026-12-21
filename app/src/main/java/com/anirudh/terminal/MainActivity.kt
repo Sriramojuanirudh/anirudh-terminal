@@ -321,6 +321,11 @@ private fun TerminalHome(profile: LocalUserProfile, model: TermuxTerminalViewMod
             }
         )
     }
+
+
+    if (autopilotVisible) {
+        AutopilotControlSheet(onDismiss = { autopilotVisible = false })
+    }
 }
 
 @Composable
