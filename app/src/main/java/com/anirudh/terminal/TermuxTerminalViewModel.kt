@@ -57,11 +57,17 @@ internal class TermuxTerminalViewModel(application: Application) : AndroidViewMo
     @Volatile private var session: TerminalSession? = null
     private var terminalView: TerminalView? = null
     @Volatile private var shuttingDown = false
+    @Volatile private var terminalVisible = true
     private val screenUpdatePending = AtomicBoolean(false)
     private val connectedNotified = AtomicBoolean(false)
 
+    fun setTerminalVisible(visible: Boolean) {
+        terminalVisible = visible
+        if (visible) scheduleTerminalRefresh()
+    }
+
     private fun scheduleTerminalRefresh() {
-        if (!screenUpdatePending.compareAndSet(false, true)) return
+        if (!terminalVisible || !screenUpdatePending.compareAndSet(false, true)) return
         mainHandler.post {
             screenUpdatePending.set(false)
             if (!shuttingDown) terminalView?.onScreenUpdated()
