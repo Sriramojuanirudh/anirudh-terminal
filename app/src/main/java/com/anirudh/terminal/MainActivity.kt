@@ -146,6 +146,7 @@ private fun TerminalHome(profile: LocalUserProfile, model: TermuxTerminalViewMod
     var projectsVisited by remember { mutableStateOf(false) }
     var networkLabVisited by remember { mutableStateOf(false) }
     var agentVisible by rememberSaveable { mutableStateOf(false) }
+    var autopilotVisible by rememberSaveable { mutableStateOf(false) }
     var commandGuideVisible by rememberSaveable { mutableStateOf(false) }
     val context = androidx.compose.ui.platform.LocalContext.current
     val agentPositionPrefs = remember(context) {
@@ -263,6 +264,9 @@ private fun TerminalHome(profile: LocalUserProfile, model: TermuxTerminalViewMod
                                 modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp))
                         }
                         Text("@${profile.username}", color = Muted, fontSize = 9.sp)
+                        TextButton(onClick = { autopilotVisible = true }, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)) {
+                            Text("AUTOPILOT", color = Green, fontSize = 10.sp, letterSpacing = 0.7.sp)
+                        }
                     }
                 }
             }
