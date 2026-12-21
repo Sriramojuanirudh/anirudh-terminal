@@ -1,9 +1,9 @@
 name: Android Shell Validation
 on:
   push:
-    branches: [main, feature/command-practice-lab, feature/premium-interface-redesign, feature/device-storage-backup, feature/premium-offline-agent, feature/performance-optimization, feature/async-startup-terminal, feature/full-app-performance-pass]
+    branches: [main, feature/command-practice-lab, feature/premium-interface-redesign, feature/device-storage-backup, feature/premium-offline-agent, feature/performance-optimization, feature/async-startup-terminal, feature/full-app-performance-pass, feature/instant-navigation-network-lab]
   pull_request:
-    branches: [main, feature/project-workspace, feature/final-course-achievement, feature/advanced-shell-performance, feature/command-practice-lab, feature/premium-interface-redesign, feature/device-storage-backup, feature/performance-optimization, feature/async-startup-terminal]
+    branches: [main, feature/project-workspace, feature/final-course-achievement, feature/advanced-shell-performance, feature/command-practice-lab, feature/premium-interface-redesign, feature/device-storage-backup, feature/performance-optimization, feature/async-startup-terminal, feature/full-app-performance-pass]
   workflow_dispatch:
   schedule:
     - cron: "30 3 * * 1"

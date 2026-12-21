@@ -11,6 +11,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private data class TerminalLesson(
     val id: String, val level: String, val title: String, val explanation: String,
@@ -145,8 +148,15 @@ private val lessons = listOf(
 )
 
 @Composable
-internal fun TerminalLearningScreen(profileId: String, onEnableNotifications: () -> Unit = {}) {
+internal fun TerminalLearningScreen(
+    profileId: String,
+    modifier: Modifier = Modifier,
+    onEnableNotifications: () -> Unit = {}
+) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val submitting = remember { mutableStateMapOf<String, Boolean>() }
+    val assessmentSaveErrors = remember { mutableStateMapOf<String, String>() }
     val prefs = remember(profileId) {
         context.getSharedPreferences("terminal_learning_$profileId", android.content.Context.MODE_PRIVATE)
     }
@@ -176,39 +186,46 @@ internal fun TerminalLearningScreen(profileId: String, onEnableNotifications: ()
     val submitted = remember { mutableStateMapOf<String, Boolean>() }
     val assessmentStore = remember(profileId) { LessonAssessmentStore(context, profileId) }
     val badgeStore = remember(profileId) { AchievementBadgeStore(context, profileId) }
-    var stageProgress by remember(profileId) {
-        mutableStateOf(badgeStore.progress(completed.toSet()))
-    }
+    var stageProgress by remember(profileId) { mutableStateOf(emptyList<LearningStageProgress>()) }
     var courseCompletion by remember(profileId) {
-        mutableStateOf(badgeStore.courseProgress(completed.toSet()))
+        mutableStateOf(LearningStageProgress(AchievementBadgeStore.COURSE_COMPLETION, 0, null))
     }
     LaunchedEffect(profileId, completed.toList()) {
-        badgeStore.sync(completed.toSet()).forEach {
-            TerminalNotifications.showBadge(context, it)
+        val completedSnapshot = completed.toSet()
+        val badgeSnapshot = withContext(Dispatchers.IO) {
+            val newlyEarned = badgeStore.sync(completedSnapshot)
+            Triple(newlyEarned, badgeStore.progress(completedSnapshot), badgeStore.courseProgress(completedSnapshot))
         }
-        stageProgress = badgeStore.progress(completed.toSet())
-        courseCompletion = badgeStore.courseProgress(completed.toSet())
+        badgeSnapshot.first.forEach { TerminalNotifications.showBadge(context, it) }
+        stageProgress = badgeSnapshot.second
+        courseCompletion = badgeSnapshot.third
     }
-    val assessmentStats = remember(profileId) {
-        mutableStateMapOf<String, LessonAssessmentStats>().apply {
-            putAll(assessmentStore.allStats(lessons.map { it.id }))
+    val assessmentStats = remember(profileId) { mutableStateMapOf<String, LessonAssessmentStats>() }
+    LaunchedEffect(profileId) {
+        val loaded = withContext(Dispatchers.IO) { assessmentStore.allStats(lessons.map { it.id }) }
+        assessmentStats.clear()
+        assessmentStats.putAll(loaded)
+    }
+    val completedSnapshot = completed.toSet()
+    val statsSnapshot = assessmentStats.toMap()
+    val moduleSnapshots = remember(completedSnapshot, statsSnapshot) {
+        lessons.mapIndexed { index, lesson ->
+            val stats = statsSnapshot[lesson.id] ?: LessonAssessmentStats()
+            LearningModuleSnapshot(
+                id = lesson.id,
+                title = lesson.title,
+                order = index,
+                completed = lesson.id in completedSnapshot,
+                attempts = stats.attempts,
+                correctAnswers = stats.correctAnswers,
+                correctStreak = stats.streak,
+                nextReviewAt = stats.nextReviewAt
+            )
         }
     }
-    val now = System.currentTimeMillis()
-    val moduleSnapshots = lessons.mapIndexed { index, lesson ->
-        val stats = assessmentStats[lesson.id] ?: LessonAssessmentStats()
-        LearningModuleSnapshot(
-            id = lesson.id,
-            title = lesson.title,
-            order = index,
-            completed = lesson.id in completed,
-            attempts = stats.attempts,
-            correctAnswers = stats.correctAnswers,
-            correctStreak = stats.streak,
-            nextReviewAt = stats.nextReviewAt
-        )
+    val recommendation = remember(moduleSnapshots) {
+        LearningEngine.recommend(moduleSnapshots, System.currentTimeMillis())
     }
-    val recommendation = LearningEngine.recommend(moduleSnapshots, now)
     val nextMission = recommendation?.let { target ->
         lessons.firstOrNull { it.id == target.moduleId }
     }
@@ -218,7 +235,7 @@ internal fun TerminalLearningScreen(profileId: String, onEnableNotifications: ()
     val learnerLevel = (xp / 150) + 1
     val xpIntoLevel = xp % 150
 
-    LazyColumn(Modifier.fillMaxWidth().padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    LazyColumn(modifier.fillMaxSize().padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("YOUR LEARNING JOURNEY", color = Color(0xFFD8B56D), fontSize = 11.sp, letterSpacing = 1.5.sp)
         Text("Build skills. Prove your progress.", color = Color.White, style = MaterialTheme.typography.headlineSmall)
@@ -380,21 +397,39 @@ internal fun TerminalLearningScreen(profileId: String, onEnableNotifications: ()
                         }
                         Button(
                             onClick = {
-                                if (answer != null) {
-                                    val correct = answer == item.correct
-                                    assessmentStats[item.id] = assessmentStore.recordAnswer(item.id, correct)
-                                    submitted[item.id] = true
-                                    if (correct && !done) {
-                                        completed.add(item.id)
-                                        prefs.edit().putStringSet("completed_lessons", completed.toSet()).apply()
+                                val selectedAnswer = answer
+                                if (selectedAnswer != null && submitting[item.id] != true) {
+                                    val correct = selectedAnswer == item.correct
+                                    submitting[item.id] = true
+                                    assessmentSaveErrors.remove(item.id)
+                                    scope.launch {
+                                        try {
+                                            val updatedStats = withContext(Dispatchers.IO) {
+                                                assessmentStore.recordAnswer(item.id, correct)
+                                            }
+                                            assessmentStats[item.id] = updatedStats
+                                            if (correct && !done) {
+                                                val updatedCompleted = completed.toSet() + item.id
+                                                withContext(Dispatchers.IO) {
+                                                    prefs.edit().putStringSet("completed_lessons", updatedCompleted).apply()
+                                                }
+                                                completed.add(item.id)
+                                            }
+                                            submitted[item.id] = true
+                                        } catch (error: Exception) {
+                                            assessmentSaveErrors[item.id] = error.message ?: "Could not save this assessment. Try again."
+                                        } finally {
+                                            submitting[item.id] = false
+                                        }
                                     }
                                 }
                             },
-                            enabled = answer != null && !wasSubmitted,
-                            modifier = Modifier.fillMaxWidth()
+                            enabled = answer != null && !wasSubmitted && submitting[item.id] != true,
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                         ) {
-                            Text(if (done) "CHECK KNOWLEDGE AGAIN" else "SUBMIT ANSWER")
+                            Text(if (submitting[item.id] == true) "SAVING…" else if (done) "CHECK KNOWLEDGE AGAIN" else "SUBMIT ANSWER")
                         }
+                        assessmentSaveErrors[item.id]?.let { Text(it, color = Color(0xFFFFC078), fontSize = 11.sp) }
                     }
                 }
             }
