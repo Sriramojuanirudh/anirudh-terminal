@@ -222,13 +222,13 @@ private fun TerminalHome(profile: LocalUserProfile, model: TermuxTerminalViewMod
         },
         bottomBar = {
             NavigationBar(containerColor = Panel, tonalElevation = 8.dp) {
-                NavigationBarItem(selected = selectedTab == 0, onClick = { selectedTab = 0 },
+                NavigationBarItem(selected = selectedTab == 0, onClick = { model.setTerminalVisible(true); selectedTab = 0 },
                     icon = { Text("⌘", fontSize = 18.sp) }, label = { Text("Terminal") })
-                NavigationBarItem(selected = selectedTab == 1, onClick = { selectedTab = 1 },
+                NavigationBarItem(selected = selectedTab == 1, onClick = { learningVisited = true; model.setTerminalVisible(false); selectedTab = 1 },
                     icon = { Text("▤", fontSize = 18.sp) }, label = { Text("Learn") })
-                NavigationBarItem(selected = selectedTab == 2, onClick = { selectedTab = 2 },
+                NavigationBarItem(selected = selectedTab == 2, onClick = { projectsVisited = true; model.setTerminalVisible(false); selectedTab = 2 },
                     icon = { Text("▣", fontSize = 18.sp) }, label = { Text("Projects") })
-                NavigationBarItem(selected = selectedTab == 3, onClick = { selectedTab = 3 },
+                NavigationBarItem(selected = selectedTab == 3, onClick = { networkLabVisited = true; model.setTerminalVisible(false); selectedTab = 3 },
                     icon = { Text("⌁", fontSize = 18.sp) }, label = { Text("Lab") })
             }
         }
