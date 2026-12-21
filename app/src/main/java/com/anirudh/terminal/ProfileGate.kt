@@ -23,6 +23,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -97,6 +98,8 @@ private fun ProfileSetupScreen(
     var username by rememberSaveable { mutableStateOf("") }
     var message by rememberSaveable { mutableStateOf<String?>(null) }
     var suggestion by rememberSaveable { mutableStateOf<String?>(null) }
+    var creating by rememberSaveable { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
 
     Box(
         modifier = Modifier.fillMaxSize().background(Color(0xFF090B10)).padding(24.dp),
@@ -146,25 +149,38 @@ private fun ProfileSetupScreen(
                 }
                 Button(
                     onClick = {
-                        when (val result = store.createProfile(username)) {
-                            is ProfileCreationResult.Created -> onCreated(result.profile)
-                            is ProfileCreationResult.NameTaken -> {
-                                suggestion = result.suggestedUsername
-                                message = "That username is already used on this device."
-                            }
-                            is ProfileCreationResult.Invalid -> {
-                                message = result.reason
-                                suggestion = null
+                        if (!creating) {
+                            creating = true
+                            message = null
+                            scope.launch {
+                                try {
+                                    when (val result = withContext(Dispatchers.IO) { store.createProfile(username) }) {
+                                        is ProfileCreationResult.Created -> onCreated(result.profile)
+                                        is ProfileCreationResult.NameTaken -> {
+                                            suggestion = result.suggestedUsername
+                                            message = "That username is already used on this device."
+                                        }
+                                        is ProfileCreationResult.Invalid -> {
+                                            message = result.reason
+                                            suggestion = null
+                                        }
+                                    }
+                                } catch (error: Exception) {
+                                    message = error.message ?: "Could not create the local profile."
+                                } finally {
+                                    creating = false
+                                }
                             }
                         }
                     },
-                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !creating,
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = Color(0xFFD8B56D),
                         contentColor = Color(0xFF17130B)
                     )
                 ) {
-                    Text("CREATE MY WORKSPACE", fontWeight = FontWeight.Bold)
+                    Text(if (creating) "CREATING WORKSPACE…" else "CREATE MY WORKSPACE", fontWeight = FontWeight.Bold)
                 }
                 Text(
                     "Privacy: the profile registry is encrypted with an Android Keystore key. This first setup does not request access to contacts, photos, messages or other apps.",
