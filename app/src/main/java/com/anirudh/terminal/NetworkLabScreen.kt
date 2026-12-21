@@ -1,8 +1,5 @@
 package com.anirudh.terminal
 
-import android.content.Context
-import android.net.ConnectivityManager
-import android.net.NetworkCapabilities
 import android.os.SystemClock
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -28,7 +25,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
@@ -50,7 +46,6 @@ private data class OnlineConnectivityResult(
 
 @Composable
 internal fun NetworkLabScreen() {
-    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var scenarioName by rememberSaveable { mutableStateOf(NetworkScenario.STABLE.name) }
     var simulation by remember { mutableStateOf<NetworkSimulationResult?>(null) }
@@ -118,7 +113,7 @@ internal fun NetworkLabScreen() {
                             onlineResult = null
                             scope.launch {
                                 onlineResult = withContext(Dispatchers.IO) {
-                                    checkConnectivity(context)
+                                    checkConnectivity()
                                 }
                                 checkingOnline = false
                             }
@@ -152,22 +147,7 @@ private fun Metric(label: String, value: String) {
     }
 }
 
-private fun checkConnectivity(context: Context): OnlineConnectivityResult {
-    val manager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-    val network = manager.activeNetwork
-        ?: return OnlineConnectivityResult(false, null, "No active network is connected.", "None")
-    val capabilities = manager.getNetworkCapabilities(network)
-        ?: return OnlineConnectivityResult(false, null, "Network capabilities are unavailable.", "Unknown")
-    if (!capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) {
-        return OnlineConnectivityResult(false, null, "The active network does not advertise internet access.", "Local network")
-    }
-    val transport = when {
-        capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "Wi-Fi"
-        capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "Mobile data"
-        capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "Ethernet"
-        capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN) -> "VPN"
-        else -> "Other"
-    }
+private fun checkConnectivity(): OnlineConnectivityResult {
     var connection: HttpURLConnection? = null
     return try {
         val started = SystemClock.elapsedRealtime()
@@ -185,12 +165,12 @@ private fun checkConnectivity(context: Context): OnlineConnectivityResult {
             latencyMs = elapsed,
             message = if (code == 204) "The connectivity endpoint responded successfully (HTTP 204)."
                 else "The endpoint responded with HTTP $code. A captive portal or network filter may be involved.",
-            transport = transport
+            transport = "System default network"
         )
     } catch (error: Exception) {
         OnlineConnectivityResult(false, null,
             "Could not reach the connectivity endpoint (${error.javaClass.simpleName}).",
-            transport)
+            "System default network")
     } finally {
         connection?.disconnect()
     }
