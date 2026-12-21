@@ -27,12 +27,13 @@ The installed Android application cannot safely rewrite its own APK or compile/p
 7. The agent must not alter user profiles, learning records or terminal data as part of code maintenance.
 
 ## Delivery phases
-- Phase 1: local control-center UI and clear capability boundaries (this PR).
-- Phase 2: typed read-only GitHub connection with user-authorized OAuth/device flow or secure backend connection.
-- Phase 3: durable task queue and scheduled project health reports.
-- Phase 4: isolated build runner and branch-scoped code proposals.
-- Phase 5: verification evidence, draft PRs and approval workflow.
-- Phase 6: optional on-device inference after model licensing, size and device performance review.
+- Phase 1: local control-center UI and clear capability boundaries.
+- Phase 2: durable on-device task progress and opt-in public read-only GitHub monitoring (this PR).
+- Phase 3: authenticated private-repository access only through a secure user-authorized OAuth/device flow or trusted backend; never embed tokens in the APK.
+- Phase 4: durable task scheduling and project health reports.
+- Phase 5: isolated build runner and branch-scoped code proposals.
+- Phase 6: verification evidence, draft PRs and approval workflow.
+- Phase 7: optional on-device inference after model licensing, size and device performance review.
 
 ## Free-first deployment
 Keep the Android UI and core task model open-source and local-first. Use GitHub Actions only as a build/test runner where repository limits permit. A genuinely always-on coordinator requires an available host/runtime; an Android screen alone cannot guarantee background execution because Android may stop background work and no model/runtime is bundled yet.
