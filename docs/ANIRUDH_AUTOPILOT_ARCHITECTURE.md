@@ -4,7 +4,7 @@
 Provide an Android control center for managing the Anirudh Terminal development lifecycle: project health, prioritized work, verification evidence, approvals and release readiness.
 
 ## Current implementation boundary
-The first in-app slice is a local checklist/control-center UI only. It does not connect to GitHub, invoke an AI model, edit source code, run CI, create pull requests, or run background development jobs. Checklist state is currently in-memory and resets when the sheet is recreated.
+The current in-app slice provides a local task checklist persisted in app-private SharedPreferences and an opt-in read-only public GitHub status panel. The GitHub panel requests open pull requests and the latest Actions run only after the user taps refresh. It stores no GitHub token and sends no profile, project or learning data. It does not invoke an AI model, edit source code, trigger workflows, create pull requests or run background development jobs.
 
 The installed Android application cannot safely rewrite its own APK or compile/publish a replacement by itself. Source-code changes and Android builds must run in a separate trusted development environment.
 
