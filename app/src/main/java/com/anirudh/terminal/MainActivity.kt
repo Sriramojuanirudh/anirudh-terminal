@@ -251,7 +251,8 @@ private fun TerminalHome(profile: LocalUserProfile, model: TermuxTerminalViewMod
                             when (selectedTab) {
                                 0 -> "YOUR PRIVATE DEVELOPER WORKSPACE"
                                 1 -> "LEARN BY DOING • 60 MODULES"
-                                else -> "CREATE • BROWSE • EDIT"
+                                2 -> "CREATE • BROWSE • EDIT"
+                                else -> "OFFLINE SIMULATION • ONLINE CONNECTIVITY"
                             },
                             color = Green, fontSize = 9.sp, letterSpacing = 1.sp
                         )
