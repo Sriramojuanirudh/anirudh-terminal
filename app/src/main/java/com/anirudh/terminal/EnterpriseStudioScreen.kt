@@ -3,6 +3,7 @@ package com.anirudh.terminal
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -42,6 +43,7 @@ private val StudioGold = Color(0xFFD8B56D)
 private val StudioMuted = Color(0xFFA5ADBA)
 private val StudioPanel = Color(0xFF151B26)
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun EnterpriseStudioScreen(modifier: Modifier = Modifier) {
     val context = LocalContext.current
