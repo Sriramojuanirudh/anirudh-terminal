@@ -3,6 +3,7 @@ package com.anirudh.terminal
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -79,27 +80,25 @@ fun EnterpriseStudioScreen(modifier: Modifier = Modifier) {
                     modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Fictional company name") },
                     placeholder = { Text("Example: Northstar Retail") })
                 Text("INDUSTRY", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                EnterpriseIndustry.entries.chunked(2).forEach { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        row.forEach { industry ->
-                            FilterChip(selected = selectedIndustry == industry, onClick = { selectedIndustry = industry },
-                                label = { Text(industry.label, fontSize = 11.sp) })
-                        }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    EnterpriseIndustry.entries.forEach { industry ->
+                        FilterChip(selected = selectedIndustry == industry, onClick = { selectedIndustry = industry },
+                            label = { Text(industry.label, fontSize = 11.sp) })
                     }
                 }
                 OutlinedTextField(value = description, onValueChange = { description = it.take(240); feedback = null },
                     modifier = Modifier.fillMaxWidth(), label = { Text("What does this demo company do?") },
                     placeholder = { Text("A short description (optional)") }, minLines = 2, maxLines = 3)
                 Text("BUSINESS REQUIREMENTS", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                EnterpriseCapability.entries.chunked(2).forEach { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        row.forEach { capability ->
-                            val checked = capability in requirements
-                            FilterChip(selected = checked, onClick = {
-                                requirements = if (checked) requirements - capability else requirements + capability
-                                feedback = null
-                            }, label = { Text(capability.label, fontSize = 10.sp) })
-                        }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    EnterpriseCapability.entries.forEach { capability ->
+                        val checked = capability in requirements
+                        FilterChip(selected = checked, onClick = {
+                            requirements = if (checked) requirements - capability else requirements + capability
+                            feedback = null
+                        }, label = { Text(capability.label, fontSize = 10.sp) })
                     }
                 }
                 Button(onClick = {
