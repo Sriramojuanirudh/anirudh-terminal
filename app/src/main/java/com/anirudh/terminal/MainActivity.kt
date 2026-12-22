@@ -145,6 +145,7 @@ private fun TerminalHome(profile: LocalUserProfile, model: TermuxTerminalViewMod
     var learningVisited by remember { mutableStateOf(false) }
     var projectsVisited by remember { mutableStateOf(false) }
     var networkLabVisited by remember { mutableStateOf(false) }
+    var enterpriseStudioVisited by remember { mutableStateOf(false) }
     var agentVisible by rememberSaveable { mutableStateOf(false) }
     var autopilotVisible by rememberSaveable { mutableStateOf(false) }
     var commandGuideVisible by rememberSaveable { mutableStateOf(false) }
@@ -163,6 +164,7 @@ private fun TerminalHome(profile: LocalUserProfile, model: TermuxTerminalViewMod
         if (selectedTab == 1) learningVisited = true
         if (selectedTab == 2) projectsVisited = true
         if (selectedTab == 3) networkLabVisited = true
+        if (selectedTab == 4) enterpriseStudioVisited = true
         model.setTerminalVisible(selectedTab == 0)
     }
     LaunchedEffect(Unit) {
@@ -231,6 +233,8 @@ private fun TerminalHome(profile: LocalUserProfile, model: TermuxTerminalViewMod
                     icon = { Text("▣", fontSize = 18.sp) }, label = { Text("Projects") })
                 NavigationBarItem(selected = selectedTab == 3, onClick = { networkLabVisited = true; model.setTerminalVisible(false); selectedTab = 3 },
                     icon = { Text("⌁", fontSize = 18.sp) }, label = { Text("Lab") })
+                NavigationBarItem(selected = selectedTab == 4, onClick = { enterpriseStudioVisited = true; model.setTerminalVisible(false); selectedTab = 4 },
+                    icon = { Text("▦", fontSize = 18.sp) }, label = { Text("Studio") })
             }
         }
     ) { innerPadding ->
@@ -256,7 +260,8 @@ private fun TerminalHome(profile: LocalUserProfile, model: TermuxTerminalViewMod
                                 0 -> "YOUR PRIVATE DEVELOPER WORKSPACE"
                                 1 -> "LEARN BY DOING • 60 MODULES"
                                 2 -> "CREATE • BROWSE • EDIT"
-                                else -> "OFFLINE SIMULATION • ONLINE CONNECTIVITY"
+                                3 -> "OFFLINE SIMULATION • ONLINE CONNECTIVITY"
+                                else -> "COMPANY WORKSPACES • CONFIGURABLE BUSINESS SOFTWARE"
                             },
                             color = Green, fontSize = 9.sp, letterSpacing = 1.sp
                         )
@@ -308,6 +313,11 @@ private fun TerminalHome(profile: LocalUserProfile, model: TermuxTerminalViewMod
                 if (networkLabVisited) {
                     Box(Modifier.then(if (selectedTab == 3) Modifier.fillMaxSize() else Modifier.size(0.dp))) {
                         NetworkLabScreen()
+                    }
+                }
+                if (enterpriseStudioVisited) {
+                    Box(Modifier.then(if (selectedTab == 4) Modifier.fillMaxSize() else Modifier.size(0.dp))) {
+                        EnterpriseStudioScreen(modifier = Modifier.fillMaxSize())
                     }
                 }
             }
