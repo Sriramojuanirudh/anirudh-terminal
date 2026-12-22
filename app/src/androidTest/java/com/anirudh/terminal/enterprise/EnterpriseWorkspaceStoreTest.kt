@@ -73,6 +73,17 @@ class EnterpriseWorkspaceStoreTest {
     }
 
     @Test
+    fun rejectsDuplicateWorkspaceNamesIgnoringCase() = runBlocking {
+        val store = EnterpriseWorkspaceStore(context)
+        store.create(draft("Northstar Demo"))
+
+        val result = runCatching { store.create(draft("northstar demo")) }
+
+        assertFalse(result.isSuccess)
+        assertEquals(1, store.list().size)
+    }
+
+    @Test
     fun updateReturnsNullForUnknownWorkspace() = runBlocking {
         val result = EnterpriseWorkspaceStore(context).update("missing-id", draft())
         assertNull(result)
