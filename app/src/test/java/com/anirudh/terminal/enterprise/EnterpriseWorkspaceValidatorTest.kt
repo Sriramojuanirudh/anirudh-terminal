@@ -5,22 +5,36 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class EnterpriseWorkspaceValidatorTest {
+    private fun validDraft(
+        name: String = "Northstar Demo",
+        description: String = "Fictional retail workspace",
+        requirements: Set<EnterpriseCapability> = setOf(EnterpriseCapability.INVENTORY)
+    ) = EnterpriseWorkspaceDraft(name, EnterpriseIndustry.RETAIL, description, requirements)
+
     @Test fun acceptsValidFictionalWorkspaceDraft() {
-        val draft = EnterpriseWorkspaceDraft("Northstar Demo", EnterpriseIndustry.RETAIL,
-            "Fictional retail workspace", setOf(EnterpriseCapability.INVENTORY))
-        assertNull(EnterpriseWorkspaceValidator.validate(draft))
+        assertNull(EnterpriseWorkspaceValidator.validate(validDraft()))
+    }
+    @Test fun trimsWhitespaceBeforeCheckingNameLength() {
+        assertNull(EnterpriseWorkspaceValidator.validate(validDraft(name = "  Demo Co  ")))
     }
     @Test fun rejectsBlankOrTooShortName() {
-        val draft = EnterpriseWorkspaceDraft(" ", EnterpriseIndustry.OTHER, "", setOf(EnterpriseCapability.TEAM))
-        assertEquals("Company name must contain 2 to 48 characters.", EnterpriseWorkspaceValidator.validate(draft))
+        assertEquals("Company name must contain 2 to 48 characters.",
+            EnterpriseWorkspaceValidator.validate(validDraft(name = " ")))
+    }
+    @Test fun rejectsOverlongName() {
+        assertEquals("Company name must contain 2 to 48 characters.",
+            EnterpriseWorkspaceValidator.validate(validDraft(name = "x".repeat(49))))
+    }
+    @Test fun rejectsControlCharactersInName() {
+        assertEquals("Company name contains unsupported characters.",
+            EnterpriseWorkspaceValidator.validate(validDraft(name = "Demo\\nCo")))
     }
     @Test fun requiresAtLeastOneBusinessRequirement() {
-        val draft = EnterpriseWorkspaceDraft("Demo Co", EnterpriseIndustry.TECHNOLOGY, "", emptySet())
-        assertEquals("Choose at least one business requirement.", EnterpriseWorkspaceValidator.validate(draft))
+        assertEquals("Choose at least one business requirement.",
+            EnterpriseWorkspaceValidator.validate(validDraft(requirements = emptySet())))
     }
-    @Test fun rejectsOverlongDescription() {
-        val draft = EnterpriseWorkspaceDraft("Demo Co", EnterpriseIndustry.SERVICES, "x".repeat(241),
-            setOf(EnterpriseCapability.PROJECTS))
-        assertEquals("Description must be 240 characters or fewer.", EnterpriseWorkspaceValidator.validate(draft))
+    @Test fun rejectsOverlongDescriptionAfterTrimming() {
+        assertEquals("Description must be 240 characters or fewer.",
+            EnterpriseWorkspaceValidator.validate(validDraft(description = "x".repeat(241))))
     }
 }
