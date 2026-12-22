@@ -30,6 +30,9 @@ class EnterpriseWorkspaceStore(context: Context) {
             require(existing.size < MAX_WORKSPACES) {
                 "This demo supports up to $MAX_WORKSPACES local workspaces."
             }
+            require(existing.none { it.name.equals(draft.name.trim(), ignoreCase = true) }) {
+                "A workspace with this name already exists."
+            }
             val workspace = EnterpriseWorkspace(
                 id = UUID.randomUUID().toString(), name = draft.name.trim(),
                 industry = draft.industry, description = draft.description.trim(),
@@ -47,6 +50,9 @@ class EnterpriseWorkspaceStore(context: Context) {
             val existing = readUnsafe()
             val index = existing.indexOfFirst { it.id == id }
             if (index < 0) return@withContext null
+            require(existing.none {
+                it.id != id && it.name.equals(draft.name.trim(), ignoreCase = true)
+            }) { "A workspace with this name already exists." }
             val previous = existing[index]
             val updated = previous.copy(
                 name = draft.name.trim(), industry = draft.industry,
