@@ -245,7 +245,10 @@ private fun TerminalHome(profile: LocalUserProfile, model: TermuxTerminalViewMod
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
                         Text("ANIRUDH TERMINAL", color = Color.White, fontSize = 18.sp,
                             letterSpacing = 1.3.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                         Text(
@@ -264,11 +267,23 @@ private fun TerminalHome(profile: LocalUserProfile, model: TermuxTerminalViewMod
                                 modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp))
                         }
                         Text("@${profile.username}", color = Muted, fontSize = 9.sp)
-                        TextButton(onClick = { autopilotVisible = true }, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)) {
-                            Text("AUTOPILOT", color = Green, fontSize = 10.sp, letterSpacing = 0.7.sp)
-                        }
                     }
                 }
+            }
+            Button(
+                onClick = { autopilotVisible = true },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color(0xFFD8B56D),
+                    contentColor = Color(0xFF17130B)
+                )
+            ) {
+                Text(
+                    "✦  OPEN ANIRUDH AUTOPILOT",
+                    fontSize = 12.sp,
+                    letterSpacing = 0.8.sp,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
+                )
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 Box(Modifier.then(if (selectedTab == 0) Modifier.fillMaxSize() else Modifier.size(0.dp))) {
@@ -320,6 +335,11 @@ private fun TerminalHome(profile: LocalUserProfile, model: TermuxTerminalViewMod
                 commandGuideVisible = false
             }
         )
+    }
+
+
+    if (autopilotVisible) {
+        AutopilotControlSheet(onDismiss = { autopilotVisible = false })
     }
 }
 
