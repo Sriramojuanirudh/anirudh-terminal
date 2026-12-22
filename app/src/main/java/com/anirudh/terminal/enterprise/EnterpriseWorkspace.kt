@@ -21,8 +21,11 @@ data class EnterpriseWorkspaceDraft(
 )
 object EnterpriseWorkspaceValidator {
     fun validate(draft: EnterpriseWorkspaceDraft): String? {
-        if (draft.name.trim().length !in 2..48) return "Company name must contain 2 to 48 characters."
-        if (draft.description.length > 240) return "Description must be 240 characters or fewer."
+        val normalizedName = draft.name.trim()
+        val normalizedDescription = draft.description.trim()
+        if (normalizedName.length !in 2..48) return "Company name must contain 2 to 48 characters."
+        if (normalizedName.any(Char::isISOControl)) return "Company name contains unsupported characters."
+        if (normalizedDescription.length > 240) return "Description must be 240 characters or fewer."
         if (draft.requirements.isEmpty()) return "Choose at least one business requirement."
         return null
     }
