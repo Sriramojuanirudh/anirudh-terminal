@@ -26,8 +26,7 @@ class EnterpriseModuleConfigurationStore(context: Context) {
                         val name = stored.getString(index)
                         val id = EnterpriseModuleId.entries.firstOrNull { it.name == name }
                             ?: throw IllegalStateException("Saved module configuration contains an unknown module.")
-                        require(id in available) { "Saved configuration references a module not selected for this workspace." }
-                        add(id)
+                        if (id in available) add(id)
                     }
                 }
             } catch (error: Exception) {
