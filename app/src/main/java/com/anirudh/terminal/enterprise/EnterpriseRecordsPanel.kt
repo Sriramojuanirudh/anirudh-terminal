@@ -2,6 +2,8 @@ package com.anirudh.terminal.enterprise
 
 import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -180,6 +182,7 @@ private val RecordGold = Color(0xFFD8B56D)
 private val RecordMuted = Color(0xFFA5ADBA)
 private val RecordPanel = Color(0xFF151B26)
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun EnterpriseRecordsPanel(
     workspace: EnterpriseWorkspace,
@@ -242,7 +245,7 @@ fun EnterpriseRecordsPanel(
                 Text("No modules are enabled. Open Configure Modules and enable at least one module first.",
                     color = RecordMuted, style = MaterialTheme.typography.bodySmall)
             } else {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     enabledModules.sortedBy { it.ordinal }.forEach { module ->
                         FilterChip(
                             selected = selectedModule == module,
@@ -296,13 +299,13 @@ fun EnterpriseRecordsPanel(
                     if (isLoading) Text("Loading records...", color = RecordMuted)
                     else if (records.isEmpty()) Text("No records in this module yet.", color = RecordMuted,
                         style = MaterialTheme.typography.bodySmall)
-                    else records.forEach { record ->
+                    else records.take(20).forEach { record ->
                         Surface(color = Color(0xFF202938), shape = RoundedCornerShape(10.dp)) {
                             Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                 Text(record.title, color = Color.White, fontWeight = FontWeight.SemiBold)
                                 if (record.details.isNotBlank()) Text(record.details, color = RecordMuted,
                                     style = MaterialTheme.typography.bodySmall)
-                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                     EnterpriseRecordStatus.entries.forEach { status ->
                                         FilterChip(
                                             selected = record.status == status,
@@ -326,6 +329,7 @@ fun EnterpriseRecordsPanel(
                             }
                         }
                     }
+                    if (records.size > 20) Text("Showing the latest 20 of ${records.size} records.", color = RecordMuted, style = MaterialTheme.typography.bodySmall)
                 }
             }
             feedback?.let { Text(it, color = RecordGold, style = MaterialTheme.typography.bodySmall) }
