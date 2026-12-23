@@ -27,7 +27,7 @@ class EnterpriseWorkspaceValidatorTest {
     }
     @Test fun rejectsControlCharactersInName() {
         assertEquals("Company name contains unsupported characters.",
-            EnterpriseWorkspaceValidator.validate(validDraft(name = "Demo\\nCo")))
+            EnterpriseWorkspaceValidator.validate(validDraft(name = "Demo\nCo")))
     }
     @Test fun requiresAtLeastOneBusinessRequirement() {
         assertEquals("Choose at least one business requirement.",
