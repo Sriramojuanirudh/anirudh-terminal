@@ -34,11 +34,14 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          EXPECTED_CERT: ${{ secrets.ANDROID_SIGNING_CERT_SHA256 }}
         run: |
           test -n "$KEYSTORE_B64" || { echo "::error::Missing ANDROID_KEYSTORE_BASE64"; exit 1; }
           test -n "$KEYSTORE_PASSWORD" || { echo "::error::Missing ANDROID_KEYSTORE_PASSWORD"; exit 1; }
           test -n "$KEY_ALIAS" || { echo "::error::Missing ANDROID_KEY_ALIAS"; exit 1; }
           test -n "$KEY_PASSWORD" || { echo "::error::Missing ANDROID_KEY_PASSWORD"; exit 1; }
+          EXPECTED_CERT="${EXPECTED_CERT//:/}"
+          [[ "$EXPECTED_CERT" =~ ^[0-9A-Fa-f]{64}$ ]] || { echo "::error::ANDROID_SIGNING_CERT_SHA256 must be a 64-character SHA-256 fingerprint"; exit 1; }
       - name: Install Android SDK, NDK and CMake
         run: sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
       - uses: gradle/actions/setup-gradle@v4
@@ -79,15 +82,23 @@ jobs:
         run: gradle testDebugUnitTest
       - name: Build signed APK and AAB
         run: gradle assembleRelease bundleRelease
-      - name: Verify APK signature
+      - name: Verify APK and AAB signing identity
+        env:
+          EXPECTED_CERT: ${{ secrets.ANDROID_SIGNING_CERT_SHA256 }}
         run: |
+          set -euo pipefail
           APK="app/build/outputs/apk/release/app-release.apk"
           AAB="app/build/outputs/bundle/release/app-release.aab"
           APKSIGNER="$ANDROID_HOME/build-tools/36.0.0/apksigner"
           test -s "$APK"
           test -s "$AAB"
           "$APKSIGNER" verify --verbose --print-certs "$APK" | tee "$RUNNER_TEMP/signing-certificate.txt"
-          jarsigner -verify -verbose -certs "$AAB"
+          ACTUAL_CERT="$(sed -n 's/.*certificate SHA-256 digest: *//Ip' "$RUNNER_TEMP/signing-certificate.txt" | head -n 1 | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          EXPECTED_CERT="$(printf '%s' "$EXPECTED_CERT" | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          test -n "$ACTUAL_CERT" || { echo "::error::Could not read APK signing certificate fingerprint"; exit 1; }
+          test "$ACTUAL_CERT" = "$EXPECTED_CERT" || { echo "::error::APK signing certificate does not match the pinned release fingerprint"; exit 1; }
+          jarsigner -verify -verbose -certs "$AAB" > "$RUNNER_TEMP/aab-signature-check.txt" 2>&1
+          grep -qi 'jar verified\.' "$RUNNER_TEMP/aab-signature-check.txt" || { cat "$RUNNER_TEMP/aab-signature-check.txt"; echo "::error::AAB is not signed and verified"; exit 1; }
       - name: Prepare release assets and checksums
         run: |
           mkdir -p release-assets
