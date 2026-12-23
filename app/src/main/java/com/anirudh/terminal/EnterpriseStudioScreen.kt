@@ -37,6 +37,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.anirudh.terminal.enterprise.EnterpriseCapability
+import com.anirudh.terminal.enterprise.EnterpriseRecordsPanel
 import com.anirudh.terminal.enterprise.EnterpriseIndustry
 import com.anirudh.terminal.enterprise.EnterpriseModuleCatalog
 import com.anirudh.terminal.enterprise.EnterpriseModuleConfigurationStore
