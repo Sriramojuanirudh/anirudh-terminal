@@ -1,0 +1,104 @@
+name: Prepare Release Archive
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Version label to verify against app/build.gradle.kts (for example v0.2.0)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: prepare-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    name: Build, verify and package release candidates
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Validate release label
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          if ! [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Release label must use vMAJOR.MINOR.PATCH (for example v0.2.0)."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Verify app version matches release label
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          APP_VERSION="$(sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts | head -n 1)"
+          if [ -z "$APP_VERSION" ]; then
+            echo "Could not read versionName from app/build.gradle.kts."
+            exit 1
+          fi
+          if [ "v$APP_VERSION" != "$RELEASE_TAG" ]; then
+            echo "Requested $RELEASE_TAG but app version is v$APP_VERSION."
+            exit 1
+          fi
+          echo "Verified app version: $APP_VERSION"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+
+      - name: Install Android SDK, NDK and CMake
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+
+      - name: Run privacy baseline, unit tests and build candidates
+        run: |
+          gradle processDebugMainManifest
+          mkdir -p build
+          gradle :app:dependencies --configuration debugRuntimeClasspath > build/privacy-dependencies.txt
+          python3 tools/check_privacy.py
+          gradle testDebugUnitTest assembleDebug bundleRelease
+
+      - name: Prepare archive contents and SHA-256 manifest
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          mkdir -p release-archive
+          cp app/build/outputs/apk/debug/app-debug.apk "release-archive/anirudh-terminal-${RELEASE_TAG}-debug.apk"
+          cp app/build/outputs/bundle/release/app-release.aab "release-archive/anirudh-terminal-${RELEASE_TAG}-unsigned.aab"
+          {
+            echo "ANIRUDH TERMINAL release candidate"
+            echo "Version: $RELEASE_TAG"
+            echo "Commit: $GITHUB_SHA"
+            echo "Source ref: $GITHUB_REF"
+            echo "Built at (UTC): $(date -u +'%Y-%m-%dT%H:%M:%SZ')"
+            echo "Status: VALIDATION OUTPUT ONLY"
+            echo "The APK is a debug build. The AAB is unsigned."
+            echo "Neither file is approved for public distribution or Play Console upload."
+          } > release-archive/BUILD-INFO.txt
+          cd release-archive
+          sha256sum *.apk *.aab > SHA256SUMS.txt
+          cd ..
+
+      - name: Upload release candidate archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: anirudh-terminal-${{ inputs.release_tag }}-release-candidates
+          path: release-archive/
+          if-no-files-found: error
+          retention-days: 90
+          compression-level: 0
