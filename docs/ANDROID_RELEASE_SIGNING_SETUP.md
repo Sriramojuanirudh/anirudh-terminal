@@ -33,7 +33,7 @@ Inspect the certificate:
 keytool -list -v -keystore anirudh-terminal-release.jks -alias anirudh-terminal
 \`\`\`
 
-Record the SHA-256 certificate fingerprint. It is public identification data, not the private key.
+Record the SHA-256 certificate fingerprint. It is public identification data, not the private key. Compare it with the currently installed app's certificate before using the key for an update.
 
 ## 2. Back up the key
 
@@ -55,7 +55,7 @@ On macOS:
 base64 < anirudh-terminal-release.jks | tr -d '\\n' > anirudh-terminal-release.jks.base64
 \`\`\`
 
-In the repository's Actions secrets settings, create these four secrets:
+In the repository's Actions secrets settings, create these five secrets:
 
 | Secret name | Value |
 |---|---|
