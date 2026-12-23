@@ -49,8 +49,17 @@ class EnterpriseModuleConfigurationStoreTest {
         val store = EnterpriseModuleConfigurationStore(context)
         val first = workspace("first")
         val second = workspace("second")
-        store.save(first, setOf(EnterpriseModuleId.INVENTORY))
-        assertEquals(setOf(EnterpriseModuleId.ANALYTICS), store.load(second))
+        val firstSelection = setOf(EnterpriseModuleId.INVENTORY)
+        val secondSelection = setOf(EnterpriseModuleId.ANALYTICS)
+        val secondDefault = setOf(EnterpriseModuleId.INVENTORY, EnterpriseModuleId.ANALYTICS)
+
+        store.save(first, firstSelection)
+        assertEquals(firstSelection, store.load(first))
+        assertEquals(secondDefault, store.load(second))
+
+        store.save(second, secondSelection)
+        assertEquals(firstSelection, store.load(first))
+        assertEquals(secondSelection, store.load(second))
     }
 
     @Test fun rejectsModulesOutsideWorkspaceRequirements() = runBlocking {
