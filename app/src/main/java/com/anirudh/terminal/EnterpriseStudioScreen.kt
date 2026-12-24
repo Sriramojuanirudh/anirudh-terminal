@@ -372,6 +372,7 @@ fun EnterpriseStudioScreen(modifier: Modifier = Modifier) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun WorkspaceCard(
     workspace: EnterpriseWorkspace,
