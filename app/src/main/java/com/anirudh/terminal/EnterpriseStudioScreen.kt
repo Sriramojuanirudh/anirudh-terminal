@@ -389,7 +389,8 @@ private fun WorkspaceCard(
             val created = SimpleDateFormat("dd MMM yyyy", Locale.getDefault())
                 .format(Date(workspace.createdAtEpochMillis))
             Text("LOCAL DEMO • CREATED $created", color = StudioGold, fontSize = 9.sp)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 TextButton(onClick = onConfigureModules) { Text("CONFIGURE MODULES", color = StudioGold, fontSize = 10.sp) }
                 TextButton(onClick = onOpenRecords) { Text("OPEN RECORDS", color = StudioGold, fontSize = 10.sp) }
                 TextButton(onClick = onOpenWorkflows) { Text("WORKFLOWS", color = StudioGold, fontSize = 10.sp) }
