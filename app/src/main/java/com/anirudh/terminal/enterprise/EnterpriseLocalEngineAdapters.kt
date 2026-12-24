@@ -96,13 +96,9 @@ object EnterpriseLocalEngineAdapters {
         val selectedRecord = record
             ?: throw IllegalArgumentException("The record does not exist in this workspace.")
 
-        val allowed = when (selectedRecord.status) {
-            EnterpriseRecordStatus.OPEN -> targetStatus == EnterpriseRecordStatus.IN_PROGRESS ||
-                targetStatus == EnterpriseRecordStatus.DONE
-            EnterpriseRecordStatus.IN_PROGRESS -> targetStatus == EnterpriseRecordStatus.DONE
-            EnterpriseRecordStatus.DONE -> false
+        require(EnterpriseRecordStatusTransition.isAllowed(selectedRecord.status, targetStatus)) {
+            "This status transition is not allowed."
         }
-        require(allowed) { "This status transition is not allowed." }
 
         val updated = recordStore.updateStatus(configuration.workspaceId, selectedRecord.id, targetStatus)
             ?: throw IllegalStateException("The record changed before the workflow could finish.")
