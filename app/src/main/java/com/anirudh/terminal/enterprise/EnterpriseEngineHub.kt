@@ -151,7 +151,7 @@ object EnterpriseEngineConfigurationValidator {
         if (configuration.profileName.trim().length !in 3..40) return "Profile name must contain 3 to 40 characters."
         if (configuration.profileName.any(Char::isISOControl)) return "Profile name contains unsupported characters."
         if (configuration.developmentNotes.length > 160 ||
-            configuration.developmentNotes.any { it.isISOControl() && it != '\\n' && it != '\\r' && it != '\\t' }) {
+            configuration.developmentNotes.any { it.isISOControl() && it != '\n' && it != '\r' && it != '\t' }) {
             return "Development notes must be 160 characters or fewer."
         }
         if (configuration.maxRetries !in 0..5) return "Retry count must be between 0 and 5."
