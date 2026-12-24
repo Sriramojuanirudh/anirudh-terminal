@@ -2,6 +2,8 @@ package com.anirudh.terminal.enterprise
 
 import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -233,6 +235,7 @@ private val WorkflowGold = Color(0xFFD8B56D)
 private val WorkflowMuted = Color(0xFFA5ADBA)
 private val WorkflowPanel = Color(0xFF151B26)
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun EnterpriseWorkflowPanel(
     workspace: EnterpriseWorkspace,
@@ -294,7 +297,7 @@ fun EnterpriseWorkflowPanel(
                 OutlinedTextField(value = workflowName, onValueChange = { workflowName = it.take(52) },
                     modifier = Modifier.fillMaxWidth(), singleLine = true,
                     label = { Text("Workflow name") }, placeholder = { Text("Example: Stock review") })
-                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     enabledModules.sortedBy { it.ordinal }.forEach { module ->
                         FilterChip(selected = selectedModule == module, onClick = {
                             selectedModule = module
@@ -365,7 +368,7 @@ fun EnterpriseWorkflowPanel(
                                             val run = EnterpriseWorkflowEngine.start(definition, record)
                                             workflowStore.addRun(run)
                                             if (run.status == EnterpriseWorkflowRunStatus.COMPLETED) {
-                                                recordStore.updateStatus(workspace.id, record.id, run.targetStatus)
+                                                check(recordStore.updateStatus(workspace.id, record.id, run.targetStatus) != null) { "The linked record no longer exists." }
                                             }
                                             refresh(selectedModule)
                                             feedback = if (run.status == EnterpriseWorkflowRunStatus.WAITING_APPROVAL)
