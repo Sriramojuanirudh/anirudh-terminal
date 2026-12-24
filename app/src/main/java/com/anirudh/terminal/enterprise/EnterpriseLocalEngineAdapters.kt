@@ -87,13 +87,16 @@ object EnterpriseLocalEngineAdapters {
             require(approvalGranted) { "This workflow requires explicit approval before execution." }
         }
 
-        val record = EnterpriseModuleId.entries.asSequence()
-            .mapNotNull { module -> recordStore.list(configuration.workspaceId, module)
-                .firstOrNull { it.id == recordId } }
-            .firstOrNull()
+        var record: EnterpriseDemoRecord? = null
+        for (module in EnterpriseModuleId.entries) {
+            record = recordStore.list(configuration.workspaceId, module)
+                .firstOrNull { it.id == recordId }
+            if (record != null) break
+        }
+        val selectedRecord = record
             ?: throw IllegalArgumentException("The record does not exist in this workspace.")
 
-        val allowed = when (record.status) {
+        val allowed = when (selectedRecord.status) {
             EnterpriseRecordStatus.OPEN -> targetStatus == EnterpriseRecordStatus.IN_PROGRESS ||
                 targetStatus == EnterpriseRecordStatus.DONE
             EnterpriseRecordStatus.IN_PROGRESS -> targetStatus == EnterpriseRecordStatus.DONE
@@ -101,12 +104,12 @@ object EnterpriseLocalEngineAdapters {
         }
         require(allowed) { "This status transition is not allowed." }
 
-        val updated = recordStore.updateStatus(configuration.workspaceId, record.id, targetStatus)
+        val updated = recordStore.updateStatus(configuration.workspaceId, selectedRecord.id, targetStatus)
             ?: throw IllegalStateException("The record changed before the workflow could finish.")
         return EnterpriseLocalExecutionResult(
             workspaceId = configuration.workspaceId,
             recordId = updated.id,
-            previousStatus = record.status,
+            previousStatus = selectedRecord.status,
             newStatus = updated.status,
             executedAtEpochMillis = nowEpochMillis
         )
