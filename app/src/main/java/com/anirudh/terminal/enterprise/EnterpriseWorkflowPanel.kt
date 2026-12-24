@@ -88,6 +88,9 @@ object EnterpriseWorkflowEngine {
               nowEpochMillis: Long = System.currentTimeMillis()): EnterpriseWorkflowRun {
         require(workflow.workspaceId == record.workspaceId) { "Workflow and record must belong to the same workspace." }
         require(workflow.moduleId == record.moduleId) { "Workflow and record must belong to the same module." }
+        require(EnterpriseRecordStatusTransition.isAllowed(record.status, workflow.targetStatus)) {
+            "This workflow cannot apply the selected status transition to the current record."
+        }
         return EnterpriseWorkflowRun(
             id = UUID.randomUUID().toString(), workspaceId = workflow.workspaceId,
             workflowId = workflow.id, workflowName = workflow.name, recordId = record.id,
