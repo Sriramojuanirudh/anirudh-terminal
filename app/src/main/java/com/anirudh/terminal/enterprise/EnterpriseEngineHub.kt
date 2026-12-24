@@ -132,7 +132,11 @@ data class EnterpriseEngineConfiguration(
     val enabled: Boolean,
     val model: EnterpriseEngineModel,
     val runMode: EnterpriseEngineRunMode,
-    val version: Int = 1,
+    val profileName: String = type.title,
+    val developmentNotes: String = "",
+    val maxRetries: Int = 1,
+    val timeoutSeconds: Int = 30,
+    val version: Int = 2,
     val updatedAtEpochMillis: Long = System.currentTimeMillis()
 )
 
@@ -143,7 +147,15 @@ object EnterpriseEngineConfigurationValidator {
         }
         val definition = EnterpriseEngineRegistry.definition(configuration.type)
         if (configuration.model !in definition.models) return "This model is not supported by the selected engine."
-        if (configuration.version != 1) return "Unsupported engine configuration version."
+        if (configuration.version !in 1..2) return "Unsupported engine configuration version."
+        if (configuration.profileName.trim().length !in 3..40) return "Profile name must contain 3 to 40 characters."
+        if (configuration.profileName.any(Char::isISOControl)) return "Profile name contains unsupported characters."
+        if (configuration.developmentNotes.length > 160 ||
+            configuration.developmentNotes.any { it.isISOControl() && it != '\\n' && it != '\\r' && it != '\\t' }) {
+            return "Development notes must be 160 characters or fewer."
+        }
+        if (configuration.maxRetries !in 0..5) return "Retry count must be between 0 and 5."
+        if (configuration.timeoutSeconds !in 5..300) return "Execution timeout must be between 5 and 300 seconds."
         if (configuration.enabled && configuration.type == EnterpriseEngineType.GOVERNANCE &&
             configuration.runMode == EnterpriseEngineRunMode.MANUAL) {
             return "Governance policies cannot use unrestricted manual execution."
@@ -175,7 +187,9 @@ class EnterpriseEngineConfigurationStore(context: Context) {
             current.forEach { item ->
                 array.put(JSONObject().put("type", item.type.name).put("enabled", item.enabled)
                     .put("model", item.model.name).put("mode", item.runMode.name)
-                    .put("version", item.version).put("updatedAt", item.updatedAtEpochMillis))
+                    .put("profileName", item.profileName).put("developmentNotes", item.developmentNotes)
+                    .put("maxRetries", item.maxRetries).put("timeoutSeconds", item.timeoutSeconds)
+                    .put("version", 2).put("updatedAt", item.updatedAtEpochMillis))
             }
             check(preferences.edit().putString(configuration.workspaceId, array.toString()).commit()) {
                 "Could not save engine configuration on this device."
@@ -197,6 +211,10 @@ class EnterpriseEngineConfigurationStore(context: Context) {
                         enabled = item.getBoolean("enabled"),
                         model = EnterpriseEngineModel.valueOf(item.getString("model")),
                         runMode = EnterpriseEngineRunMode.valueOf(item.getString("mode")),
+                        profileName = item.optString("profileName", EnterpriseEngineType.valueOf(item.getString("type")).title),
+                        developmentNotes = item.optString("developmentNotes"),
+                        maxRetries = item.optInt("maxRetries", 1),
+                        timeoutSeconds = item.optInt("timeoutSeconds", 30),
                         version = item.optInt("version", 1),
                         updatedAtEpochMillis = item.optLong("updatedAt")
                     )
@@ -216,7 +234,10 @@ data class EnterpriseEnginePreview(
     val model: String,
     val runMode: String,
     val permissionScope: String,
-    val explanation: String
+    val explanation: String,
+    val profileName: String,
+    val maxRetries: Int,
+    val timeoutSeconds: Int
 )
 
 /** Safe preview planner: returns a plan only; it has no side effects and cannot run arbitrary code. */
@@ -232,7 +253,10 @@ object EnterpriseEngineRuntime {
             model = model.label,
             runMode = configuration.runMode.label,
             permissionScope = definition.permissionScope,
-            explanation = "Prepared a local preview plan using ${model.description.lowercase()}. No external action or company data was executed."
+            explanation = "Prepared a local preview plan using ${model.description.lowercase()}. No external action or company data was executed.",
+            profileName = configuration.profileName,
+            maxRetries = configuration.maxRetries,
+            timeoutSeconds = configuration.timeoutSeconds
         )
     }
 }
@@ -251,6 +275,10 @@ fun EnterpriseEngineHubPanel(workspace: EnterpriseWorkspace, modifier: Modifier 
     var loading by remember(workspace.id) { mutableStateOf(true) }
     var feedback by remember(workspace.id) { mutableStateOf<String?>(null) }
     var preview by remember(workspace.id) { mutableStateOf<EnterpriseEnginePreview?>(null) }
+    var profileNames by remember(workspace.id) { mutableStateOf(emptyMap<EnterpriseEngineType, String>()) }
+    var developmentNotes by remember(workspace.id) { mutableStateOf(emptyMap<EnterpriseEngineType, String>()) }
+    var retrySettings by remember(workspace.id) { mutableStateOf(emptyMap<EnterpriseEngineType, Int>()) }
+    var timeoutSettings by remember(workspace.id) { mutableStateOf(emptyMap<EnterpriseEngineType, Int>()) }
 
     LaunchedEffect(workspace.id) {
         try {
@@ -338,6 +366,64 @@ fun EnterpriseEngineHubPanel(workspace: EnterpriseWorkspace, modifier: Modifier 
                                     }, label = { Text(mode.label, fontSize = 9.sp) })
                                 }
                             }
+                            Text("ENGINE DEVELOPMENT PROFILE", color = EngineGold, fontSize = 9.sp,
+                                fontWeight = FontWeight.Bold)
+                            androidx.compose.material3.OutlinedTextField(
+                                value = profileNames[definition.type] ?: config.profileName,
+                                onValueChange = { profileNames = profileNames + (definition.type to it.take(44)) },
+                                modifier = Modifier.fillMaxWidth(), singleLine = true,
+                                label = { Text("Profile name") }
+                            )
+                            androidx.compose.material3.OutlinedTextField(
+                                value = developmentNotes[definition.type] ?: config.developmentNotes,
+                                onValueChange = { developmentNotes = developmentNotes + (definition.type to it.take(160)) },
+                                modifier = Modifier.fillMaxWidth(), minLines = 2, maxLines = 3,
+                                label = { Text("Development requirements / notes") }
+                            )
+                            Text("MAX RETRIES", color = EngineMuted, fontSize = 9.sp)
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                (0..5).forEach { value ->
+                                    FilterChip(selected = (retrySettings[definition.type] ?: config.maxRetries) == value,
+                                        onClick = { retrySettings = retrySettings + (definition.type to value) },
+                                        label = { Text(value.toString(), fontSize = 9.sp) })
+                                }
+                            }
+                            Text("TIMEOUT", color = EngineMuted, fontSize = 9.sp)
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                listOf(15, 30, 60, 120, 300).forEach { value ->
+                                    FilterChip(selected = (timeoutSettings[definition.type] ?: config.timeoutSeconds) == value,
+                                        onClick = { timeoutSettings = timeoutSettings + (definition.type to value) },
+                                        label = { Text("${value}s", fontSize = 9.sp) })
+                                }
+                            }
+                            Button(onClick = {
+                                val updated = config.copy(
+                                    profileName = profileNames[definition.type] ?: config.profileName,
+                                    developmentNotes = developmentNotes[definition.type] ?: config.developmentNotes,
+                                    maxRetries = retrySettings[definition.type] ?: config.maxRetries,
+                                    timeoutSeconds = timeoutSettings[definition.type] ?: config.timeoutSeconds,
+                                    updatedAtEpochMillis = System.currentTimeMillis()
+                                )
+                                val validation = EnterpriseEngineConfigurationValidator.validate(workspace.id, updated)
+                                if (validation != null) feedback = validation
+                                else scope.launch {
+                                    try {
+                                        store.save(updated)
+                                        configurations = store.list(workspace.id)
+                                        profileNames = profileNames - definition.type
+                                        developmentNotes = developmentNotes - definition.type
+                                        retrySettings = retrySettings - definition.type
+                                        timeoutSettings = timeoutSettings - definition.type
+                                        feedback = "Development profile saved for ${definition.type.title}."
+                                        preview = null
+                                    } catch (error: Exception) {
+                                        feedback = error.message ?: "Could not save development profile."
+                                    }
+                                }
+                            }, modifier = Modifier.fillMaxWidth(),
+                                colors = ButtonDefaults.buttonColors(containerColor = EngineGold, contentColor = Color(0xFF17130B))) {
+                                Text("SAVE DEVELOPMENT PROFILE", fontWeight = FontWeight.Bold)
+                            }
                             Text("Permission scope: ${definition.permissionScope}", color = EngineMuted,
                                 style = MaterialTheme.typography.bodySmall)
                             Button(onClick = {
@@ -362,6 +448,8 @@ fun EnterpriseEngineHubPanel(workspace: EnterpriseWorkspace, modifier: Modifier 
                         Text("${item.title} • ${item.model}", color = Color.White)
                         Text("Control: ${item.runMode}", color = EngineMuted, style = MaterialTheme.typography.bodySmall)
                         Text("Scope: ${item.permissionScope}", color = EngineMuted, style = MaterialTheme.typography.bodySmall)
+                        Text("Profile: ${item.profileName} • Retries: ${item.maxRetries} • Timeout: ${item.timeoutSeconds}s",
+                            color = EngineMuted, style = MaterialTheme.typography.bodySmall)
                         Text(item.explanation, color = EngineMuted, style = MaterialTheme.typography.bodySmall)
                     }
                 }
