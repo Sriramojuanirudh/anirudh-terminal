@@ -285,7 +285,7 @@ fun EnterpriseWorkflowPanel(
             Text("WORKFLOW BUILDER & APPROVALS • LOCAL DEMO", color = WorkflowGold,
                 fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
             Text(workspace.name, color = Color.White, fontWeight = FontWeight.SemiBold)
-            Text("Create reviewed, fixed-action workflows. No scripts, network actions or automatic external changes.",
+            Text("Create reviewed, fixed-action workflows for local demo records. No scripts, network actions or automatic external changes.",
                 color = WorkflowMuted, style = MaterialTheme.typography.bodySmall)
 
             if (isLoading) {
