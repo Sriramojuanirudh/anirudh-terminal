@@ -75,6 +75,38 @@ class EnterpriseEngineHubTest {
         assertTrue(preview.explanation.contains("No external action"))
     }
 
+    @Test fun acceptsCustomizedDevelopmentProfile() {
+        val config = EnterpriseEngineConfiguration(
+            workspaceId, EnterpriseEngineType.AUTOMATION, true,
+            EnterpriseEngineModel.TRIGGER_BASED, EnterpriseEngineRunMode.REQUIRE_APPROVAL,
+            profileName = "Retail stock monitor", developmentNotes = "Review low stock before ordering.",
+            maxRetries = 3, timeoutSeconds = 60
+        )
+        assertNull(EnterpriseEngineConfigurationValidator.validate(workspaceId, config))
+        val preview = EnterpriseEngineRuntime.preparePreview(config)
+        assertEquals("Retail stock monitor", preview.profileName)
+        assertEquals(3, preview.maxRetries)
+        assertEquals(60, preview.timeoutSeconds)
+    }
+
+    @Test fun rejectsOutOfRangeDevelopmentSettings() {
+        val config = EnterpriseEngineConfiguration(
+            workspaceId, EnterpriseEngineType.DATA, true,
+            EnterpriseEngineModel.BATCH, EnterpriseEngineRunMode.REQUIRE_APPROVAL,
+            maxRetries = 9, timeoutSeconds = 30
+        )
+        assertNotNull(EnterpriseEngineConfigurationValidator.validate(workspaceId, config))
+    }
+
+    @Test fun rejectsOversizedDevelopmentNotes() {
+        val config = EnterpriseEngineConfiguration(
+            workspaceId, EnterpriseEngineType.DATA, true,
+            EnterpriseEngineModel.BATCH, EnterpriseEngineRunMode.REQUIRE_APPROVAL,
+            developmentNotes = "x".repeat(161)
+        )
+        assertNotNull(EnterpriseEngineConfigurationValidator.validate(workspaceId, config))
+    }
+
     @Test fun eachEngineDeclaresARestrictedPermissionScope() {
         EnterpriseEngineRegistry.all.forEach { definition ->
             assertFalse(definition.permissionScope.isBlank())
