@@ -426,7 +426,7 @@ fun EnterpriseWorkflowPanel(
                     }
                 }
 
-                Text("RECENT RUN HISTORY", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 10.sp)
+                Text("RECENT RUN HISTORY • LATEST 12", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 10.sp)
                 runs.take(12).forEach { run ->
                     Text("${run.workflowName} • ${run.recordTitle} • ${run.status.label}",
                         color = WorkflowMuted, style = MaterialTheme.typography.bodySmall)
