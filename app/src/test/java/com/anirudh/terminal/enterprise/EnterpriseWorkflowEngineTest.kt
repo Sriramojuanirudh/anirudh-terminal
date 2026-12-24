@@ -1,6 +1,8 @@
 package com.anirudh.terminal.enterprise
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
@@ -56,6 +58,21 @@ class EnterpriseWorkflowEngineTest {
         val otherRecord = record.copy(workspaceId = "another-workspace")
         assertThrows(IllegalArgumentException::class.java) {
             EnterpriseWorkflowEngine.start(workflow(), otherRecord)
+        }
+    }
+
+    @Test fun rejectsBackwardOrRepeatedStatusTransitions() {
+        assertFalse(EnterpriseRecordStatusTransition.isAllowed(EnterpriseRecordStatus.DONE, EnterpriseRecordStatus.OPEN))
+        assertFalse(EnterpriseRecordStatusTransition.isAllowed(EnterpriseRecordStatus.IN_PROGRESS, EnterpriseRecordStatus.OPEN))
+        assertFalse(EnterpriseRecordStatusTransition.isAllowed(EnterpriseRecordStatus.OPEN, EnterpriseRecordStatus.OPEN))
+        assertTrue(EnterpriseRecordStatusTransition.isAllowed(EnterpriseRecordStatus.OPEN, EnterpriseRecordStatus.DONE))
+        assertTrue(EnterpriseRecordStatusTransition.isAllowed(EnterpriseRecordStatus.IN_PROGRESS, EnterpriseRecordStatus.DONE))
+    }
+
+    @Test fun workflowCannotTargetAnInvalidTransition() {
+        val completedRecord = record.copy(status = EnterpriseRecordStatus.DONE)
+        assertThrows(IllegalArgumentException::class.java) {
+            EnterpriseWorkflowEngine.start(workflow(false), completedRecord)
         }
     }
 
