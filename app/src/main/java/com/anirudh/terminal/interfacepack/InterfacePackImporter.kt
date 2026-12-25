@@ -42,6 +42,7 @@ object InterfacePackImporter {
 
             val entries = mutableListOf<InterfacePackEntry>()
             val hashes = linkedMapOf<String, String>()
+            val seenArchivePaths = mutableSetOf<String>()
             var manifest: InterfacePackManifest? = null
             var totalBytes = 0L
             var entryCount = 0
@@ -72,6 +73,9 @@ object InterfacePackImporter {
                     val normalized = normalizeEntryPath(entry.name)
                         ?: return failure("Unsafe ZIP entry path: ${entry.name}")
                     if (normalized == "manifest.json") return failure("Manifest must appear only once.")
+                    if (!seenArchivePaths.add(normalized.lowercase(Locale.ROOT))) {
+                        return failure("Duplicate or case-colliding ZIP entry: ${normalized}")
+                    }
                     if (entry.isDirectory) {
                         entries += InterfacePackEntry(normalized, 0L, isDirectory = true)
                         val directory = safeDestination(stage, normalized)
@@ -135,7 +139,15 @@ object InterfacePackImporter {
             if (!packRoot.exists() && !packRoot.mkdirs()) return failure("Cannot create pack version directory.")
             val destination = File(packRoot, decoded.version)
             if (destination.exists()) return failure("This pack version is already installed.")
-            if (!stage.renameTo(destination)) return failure("Could not atomically install the validated package.")
+            try {
+                java.nio.file.Files.move(
+                    stage.toPath(),
+                    destination.toPath(),
+                    java.nio.file.StandardCopyOption.ATOMIC_MOVE
+                )
+            } catch (_: Exception) {
+                return failure("Storage could not atomically install the validated package.")
+            }
 
             return InterfacePackImportResult.Success(
                 InstalledInterfacePack(
