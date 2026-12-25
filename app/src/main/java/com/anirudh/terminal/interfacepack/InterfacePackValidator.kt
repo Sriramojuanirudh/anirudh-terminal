@@ -25,7 +25,7 @@ object InterfacePackValidator {
     const val MAX_TOTAL_BYTES = 500L * 1024L * 1024L
     private val allowedExtensions = setOf("glb", "gltf", "bin", "png", "jpg", "jpeg", "webp", "ktx2", "json")
     private val idPattern = Regex("[a-z0-9][a-z0-9._-]{2,63}")
-    private val versionPattern = Regex("[0-9]+\\.[0-9]+\\.[0-9]+")
+    private val versionPattern = Regex("[0-9]{1,6}\\.[0-9]{1,6}\\.[0-9]{1,6}")
 
     fun validate(manifest: InterfacePackManifest, entries: List<InterfacePackEntry>, currentAppVersionCode: Int): InterfacePackValidation {
         val errors = mutableListOf<String>()
