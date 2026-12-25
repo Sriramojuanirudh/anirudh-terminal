@@ -30,7 +30,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import com.anirudh.terminal.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -70,7 +69,7 @@ fun InterfacePackStudioScreen(modifier: Modifier = Modifier) {
                             InterfacePackImporter.import(
                                 input = it,
                                 packsRoot = packsRoot,
-                                currentAppVersionCode = BuildConfig.VERSION_CODE,
+                                currentAppVersionCode = context.packageManager.getPackageInfo(context.packageName, 0).versionCode,
                                 decodeManifest = InterfacePackManifestJson::decode
                             )
                         }
