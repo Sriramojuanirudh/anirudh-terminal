@@ -276,13 +276,13 @@ fun EnterpriseStudioScreen(modifier: Modifier = Modifier) {
                 }
             }
             workflowsWorkspaceId?.let { selectedId ->
+                workspaces.firstOrNull { it.id == selectedId }?.let { selectedWorkspace ->
+                    EnterpriseWorkflowPanel(workspace = selectedWorkspace, moduleStore = moduleStore)
+                }
+            }
             engineHubWorkspaceId?.let { selectedId ->
                 workspaces.firstOrNull { it.id == selectedId }?.let { selectedWorkspace ->
                     EnterpriseEngineHubPanel(workspace = selectedWorkspace)
-                }
-            }
-                workspaces.firstOrNull { it.id == selectedId }?.let { selectedWorkspace ->
-                    EnterpriseWorkflowPanel(workspace = selectedWorkspace, moduleStore = moduleStore)
                 }
             }
             configuringWorkspaceId?.let { selectedId ->
@@ -301,7 +301,6 @@ fun EnterpriseStudioScreen(modifier: Modifier = Modifier) {
                     recordsWorkspaceId = workspace.id
                 }, onOpenWorkflows = {
                     workflowsWorkspaceId = workspace.id
-                }, onEdit = {
                 }, onOpenEngineHub = {
                     engineHubWorkspaceId = workspace.id
                 }, onEdit = {
@@ -373,12 +372,12 @@ fun EnterpriseStudioScreen(modifier: Modifier = Modifier) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun WorkspaceCard(
     workspace: EnterpriseWorkspace,
     onConfigureModules: () -> Unit,
     onOpenRecords: () -> Unit,
-    onOpenWorkflows: () -> Unit,
     onOpenWorkflows: () -> Unit,
     onOpenEngineHub: () -> Unit,
     onEdit: () -> Unit,
@@ -405,7 +404,6 @@ private fun WorkspaceCard(
                 verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 TextButton(onClick = onConfigureModules) { Text("CONFIGURE MODULES", color = StudioGold, fontSize = 10.sp) }
                 TextButton(onClick = onOpenRecords) { Text("OPEN RECORDS", color = StudioGold, fontSize = 10.sp) }
-                TextButton(onClick = onOpenWorkflows) { Text("WORKFLOWS", color = StudioGold, fontSize = 10.sp) }
                 TextButton(onClick = onOpenWorkflows) { Text("WORKFLOWS", color = StudioGold, fontSize = 10.sp) }
                 TextButton(onClick = onOpenEngineHub) { Text("ENGINE HUB", color = StudioGold, fontSize = 10.sp) }
                 TextButton(onClick = onEdit) { Text("EDIT", color = StudioGold, fontSize = 10.sp) }
