@@ -275,6 +275,7 @@ fun EnterpriseEngineHubPanel(workspace: EnterpriseWorkspace, modifier: Modifier 
     var loading by remember(workspace.id) { mutableStateOf(true) }
     var feedback by remember(workspace.id) { mutableStateOf<String?>(null) }
     var preview by remember(workspace.id) { mutableStateOf<EnterpriseEnginePreview?>(null) }
+    var executionReport by remember(workspace.id) { mutableStateOf<String?>(null) }
     var profileNames by remember(workspace.id) { mutableStateOf(emptyMap<EnterpriseEngineType, String>()) }
     var developmentNotes by remember(workspace.id) { mutableStateOf(emptyMap<EnterpriseEngineType, String>()) }
     var retrySettings by remember(workspace.id) { mutableStateOf(emptyMap<EnterpriseEngineType, Int>()) }
@@ -454,6 +455,57 @@ fun EnterpriseEngineHubPanel(workspace: EnterpriseWorkspace, modifier: Modifier 
                     }
                 }
             }
+            Text("LOCAL EXECUTION LAB", color = EngineGold, fontSize = 11.sp,
+                fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
+            Text("Run deterministic operations against this workspace's fictional demo records. These actions stay on this device.",
+                color = EngineMuted, style = MaterialTheme.typography.bodySmall)
+            val dataConfig = configurations.firstOrNull { it.type == EnterpriseEngineType.DATA && it.enabled }
+            val analyticsConfig = configurations.firstOrNull { it.type == EnterpriseEngineType.ANALYTICS && it.enabled }
+            Button(
+                onClick = {
+                    scope.launch {
+                        try {
+                            val recordStore = EnterpriseDemoRecordStore(context)
+                            val records = EnterpriseModuleId.entries.flatMap { module ->
+                                recordStore.list(workspace.id, module)
+                            }
+                            val report = EnterpriseLocalEngineAdapters.validateRecords(workspace.id, records)
+                            executionReport = "DATA VALIDATION • ${report.checked} checked • ${report.valid} valid • ${report.invalid} invalid"
+                        } catch (error: Exception) {
+                            executionReport = error.message ?: "Data validation failed."
+                        }
+                    }
+                },
+                enabled = dataConfig != null,
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = EngineGold, contentColor = Color(0xFF17130B))
+            ) { Text("RUN DATA VALIDATION", fontWeight = FontWeight.Bold) }
+            Button(
+                onClick = {
+                    scope.launch {
+                        try {
+                            val recordStore = EnterpriseDemoRecordStore(context)
+                            val records = EnterpriseModuleId.entries.flatMap { module ->
+                                recordStore.list(workspace.id, module)
+                            }
+                            val report = EnterpriseLocalEngineAdapters.analyzeRecords(workspace.id, records)
+                            executionReport = "ANALYTICS • ${report.total} records • ${report.open} open • ${report.inProgress} in progress • ${report.done} done"
+                        } catch (error: Exception) {
+                            executionReport = error.message ?: "Analytics execution failed."
+                        }
+                    }
+                },
+                enabled = analyticsConfig != null,
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = EngineGold, contentColor = Color(0xFF17130B))
+            ) { Text("RUN LOCAL ANALYTICS", fontWeight = FontWeight.Bold) }
+            executionReport?.let { result ->
+                Surface(color = Color(0xFF202938), shape = RoundedCornerShape(10.dp)) {
+                    Text(result, Modifier.fillMaxWidth().padding(10.dp), color = Color.White,
+                        style = MaterialTheme.typography.bodySmall)
+                }
+            }
+
             feedback?.let { Text(it, color = EngineGold, style = MaterialTheme.typography.bodySmall) }
             Text("Local prototype only. Configurations are app-private demo preferences, not encrypted tenant settings. No real AI models, connectors, code extensions, job queue or remote execution are installed.",
                 color = EngineMuted, style = MaterialTheme.typography.bodySmall)
