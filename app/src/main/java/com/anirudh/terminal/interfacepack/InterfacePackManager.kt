@@ -5,7 +5,10 @@ import java.io.File
 data class ActiveInterfacePack(val packId: String, val version: String)
 
 /** Local package catalogue and active-version pointer. All package data stays app-private. */
-class InterfacePackManager(private val packsRoot: File) {
+class InterfacePackManager(
+    private val packsRoot: File,
+    private val decodeManifest: (ByteArray) -> InterfacePackManifest
+) {
     private val activeFile = File(packsRoot, "active-pack")
     private val previousFile = File(packsRoot, "previous-pack")
 
@@ -20,8 +23,8 @@ class InterfacePackManager(private val packsRoot: File) {
                         InstalledInterfacePack(
                             packId = packDir.name,
                             version = versionDir.name,
-                            displayName = versionDir.name,
-                            sceneFile = "",
+                            displayName = runCatching { decodeManifest(File(versionDir, "manifest.json").readBytes()).displayName }.getOrDefault(versionDir.name),
+                            sceneFile = runCatching { decodeManifest(File(versionDir, "manifest.json").readBytes()).sceneFile }.getOrDefault(""),
                             directory = versionDir,
                             assetCount = versionDir.walkTopDown().count { it.isFile } - 1,
                             totalBytes = versionDir.walkTopDown().filter { it.isFile }.sumOf { it.length() }
@@ -70,8 +73,13 @@ class InterfacePackManager(private val packsRoot: File) {
         val temporary = File(packsRoot, file.name + ".tmp")
         return try {
             temporary.writeText(pointer.packId + "\n" + pointer.version, Charsets.UTF_8)
-            if (file.exists() && !file.delete()) return false
-            temporary.renameTo(file)
+            java.nio.file.Files.move(
+                temporary.toPath(),
+                file.toPath(),
+                java.nio.file.StandardCopyOption.ATOMIC_MOVE,
+                java.nio.file.StandardCopyOption.REPLACE_EXISTING
+            )
+            true
         } catch (_: Exception) {
             temporary.delete()
             false
