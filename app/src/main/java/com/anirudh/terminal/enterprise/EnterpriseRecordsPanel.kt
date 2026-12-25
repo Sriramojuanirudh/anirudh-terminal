@@ -48,6 +48,15 @@ enum class EnterpriseRecordStatus(val label: String) {
     OPEN("Open"), IN_PROGRESS("In progress"), DONE("Done")
 }
 
+/** Enforces forward-only record lifecycle transitions. */
+object EnterpriseRecordStatusTransition {
+    fun isAllowed(current: EnterpriseRecordStatus, target: EnterpriseRecordStatus): Boolean = when (current) {
+        EnterpriseRecordStatus.OPEN -> target == EnterpriseRecordStatus.IN_PROGRESS || target == EnterpriseRecordStatus.DONE
+        EnterpriseRecordStatus.IN_PROGRESS -> target == EnterpriseRecordStatus.DONE
+        EnterpriseRecordStatus.DONE -> false
+    }
+}
+
 data class EnterpriseDemoRecord(
     val id: String,
     val workspaceId: String,
@@ -120,7 +129,9 @@ class EnterpriseDemoRecordStore(context: Context) {
             val existing = readUnsafe(workspaceId)
             val index = existing.indexOfFirst { it.id == recordId }
             if (index < 0) return@withContext null
-            val updated = existing[index].copy(status = status)
+            val current = existing[index]
+            require(EnterpriseRecordStatusTransition.isAllowed(current.status, status)) { "This record status transition is not allowed." }
+            val updated = current.copy(status = status)
             persistUnsafe(workspaceId, existing.toMutableList().apply { set(index, updated) })
             updated
         }
