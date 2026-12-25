@@ -84,20 +84,16 @@ class InterfacePackImporterTest {
         assertTrue(first is InterfacePackImportResult.Success)
         assertTrue(second is InterfacePackImportResult.Failure)
     }
-    @Test fun rejectsDuplicateAndCaseCollidingZipPathsBeforeInstallation() {
+    @Test fun rejectsCaseCollidingZipPathsBeforeInstallation() {
         val root = temporaryFolder.newFolder("packs")
-        val duplicate = InterfacePackImporter.import(
-            archive("scene/main.glb").inputStream(), root, 2
-        ) { manifest() }
-        assertTrue(duplicate is InterfacePackImportResult.Failure)
-        assertFalse(File(root, "studio.midnight/1.0.0").exists())
-        assertTrue(root.listFiles().orEmpty().none { it.name.startsWith(".staging-") })
-
+        // ZipOutputStream itself refuses exact duplicate names, so exercise the
+        // portable case-collision variant through a valid archive instead.
         val caseCollision = InterfacePackImporter.import(
             archive("SCENE/main.glb").inputStream(), root, 2
         ) { manifest() }
         assertTrue(caseCollision is InterfacePackImportResult.Failure)
         assertFalse(File(root, "studio.midnight/1.0.0").exists())
+        assertTrue(root.listFiles().orEmpty().none { it.name.startsWith(".staging-") })
     }
 
     @Test fun rejectsUnreasonablyLongVersionSegments() {
