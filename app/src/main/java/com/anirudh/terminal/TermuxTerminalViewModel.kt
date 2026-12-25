@@ -5,6 +5,8 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.graphics.Typeface
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -13,18 +15,34 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
 import com.termux.terminal.TerminalSession
 import com.termux.terminal.TerminalSessionClient
 import com.termux.view.TerminalView
 import com.termux.view.TerminalViewClient
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.nio.charset.StandardCharsets
+import java.io.File
+import java.util.concurrent.atomic.AtomicBoolean
 
 private const val MIN_TERMINAL_FONT_SIZE = 8
 private const val MAX_TERMINAL_FONT_SIZE = 32
 private const val DEFAULT_TERMINAL_FONT_SIZE = 14
 
+/**
+ * Owns the terminal session. Filesystem setup and native shell startup run away from
+ * the main thread so the Compose workspace can render while the shell is starting.
+ */
 internal class TermuxTerminalViewModel(application: Application) : AndroidViewModel(application) {
     private val preferences = application.getSharedPreferences("terminal_preferences", Context.MODE_PRIVATE)
+    private val workspaceDirectory = File(application.filesDir, "projects")
+    private val clipboard = application.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+    private val inputMethodManager =
+        application.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+    private val mainHandler = Handler(Looper.getMainLooper())
 
     var status by mutableStateOf("STARTING")
         private set
@@ -36,34 +54,60 @@ internal class TermuxTerminalViewModel(application: Application) : AndroidViewMo
     )
         private set
 
+    @Volatile private var session: TerminalSession? = null
     private var terminalView: TerminalView? = null
-    private val clipboard = application.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-    private val inputMethodManager =
-        application.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+    @Volatile private var shuttingDown = false
+    @Volatile private var terminalVisible = true
+    private val screenUpdatePending = AtomicBoolean(false)
+    private val connectedNotified = AtomicBoolean(false)
+
+    fun setTerminalVisible(visible: Boolean) {
+        terminalVisible = visible
+        if (visible) scheduleTerminalRefresh()
+    }
+
+    private fun scheduleTerminalRefresh() {
+        if (!terminalVisible || !screenUpdatePending.compareAndSet(false, true)) return
+        mainHandler.post {
+            screenUpdatePending.set(false)
+            if (!shuttingDown) terminalView?.onScreenUpdated()
+        }
+    }
 
     private val sessionClient = object : TerminalSessionClient {
         override fun onTextChanged(changedSession: TerminalSession) {
-            if (changedSession.getPid() > 0) status = "CONNECTED"
-            terminalView?.onScreenUpdated()
+            if (changedSession.getPid() > 0 && connectedNotified.compareAndSet(false, true)) {
+                mainHandler.post { if (!shuttingDown) status = "CONNECTED" }
+            }
+            scheduleTerminalRefresh()
         }
         override fun onTitleChanged(changedSession: TerminalSession) {
-            title = changedSession.getTitle() ?: "ANIRUDH TERMINAL"
+            val newTitle = changedSession.getTitle() ?: "ANIRUDH TERMINAL"
+            mainHandler.post { if (!shuttingDown) title = newTitle }
         }
-        override fun onSessionFinished(finishedSession: TerminalSession) { status = "EXITED" }
+        override fun onSessionFinished(finishedSession: TerminalSession) {
+            mainHandler.post { if (!shuttingDown) status = "EXITED" }
+        }
         override fun onCopyTextToClipboard(session: TerminalSession, text: String) {
-            clipboard.setPrimaryClip(ClipData.newPlainText("Terminal", text))
+            mainHandler.post {
+                clipboard.setPrimaryClip(ClipData.newPlainText("Terminal", text))
+            }
         }
         override fun onPasteTextFromClipboard(session: TerminalSession) {
-            val clip = clipboard.primaryClip ?: return
-            if (clip.itemCount < 1) return
-            val bytes = clip.getItemAt(0).coerceToText(application).toString()
-                .toByteArray(StandardCharsets.UTF_8)
-            session.write(bytes, 0, bytes.size)
+            mainHandler.post {
+                val clip = clipboard.primaryClip ?: return@post
+                if (clip.itemCount < 1) return@post
+                val bytes = clip.getItemAt(0).coerceToText(application).toString()
+                    .toByteArray(StandardCharsets.UTF_8)
+                session.write(bytes, 0, bytes.size)
+            }
         }
         override fun onBell(session: TerminalSession) = Unit
-        override fun onColorsChanged(session: TerminalSession) { terminalView?.invalidate() }
+        override fun onColorsChanged(session: TerminalSession) {
+            scheduleTerminalRefresh()
+        }
         override fun onTerminalCursorStateChange(state: Boolean) {
-            terminalView?.setTerminalCursorBlinkerState(state, true)
+            mainHandler.post { terminalView?.setTerminalCursorBlinkerState(state, true) }
         }
         override fun getTerminalCursorStyle(): Int? = null
         override fun logError(tag: String, message: String) { Log.e(tag, message) }
@@ -77,21 +121,7 @@ internal class TermuxTerminalViewModel(application: Application) : AndroidViewMo
         override fun logStackTrace(tag: String, e: Exception) { Log.e(tag, e.message, e) }
     }
 
-    val session = TerminalSession(
-        "/system/bin/sh",
-        application.filesDir.absolutePath,
-        arrayOf("-i"),
-        arrayOf(
-            "TERM=xterm-256color",
-            "COLORTERM=truecolor",
-            "HOME=${application.filesDir.absolutePath}",
-            "PATH=/system/bin:/system/xbin"
-        ),
-        2000,
-        sessionClient
-    )
-
-    val viewClient = object : TerminalViewClient {
+    private val viewClient = object : TerminalViewClient {
         // The library reports pinch scale but leaves font-size changes to its host app.
         override fun onScale(scale: Float): Float {
             if (scale < 0.90f || scale > 1.10f) {
@@ -120,9 +150,13 @@ internal class TermuxTerminalViewModel(application: Application) : AndroidViewMo
         override fun readFnKey(): Boolean = false
         override fun onCodePoint(codePoint: Int, ctrlDown: Boolean, session: TerminalSession): Boolean = false
         override fun onEmulatorSet() {
-            status = "CONNECTED"
-            terminalView?.setTerminalCursorBlinkerRate(600)
-            terminalView?.setTerminalCursorBlinkerState(true, true)
+            mainHandler.post {
+                if (!shuttingDown) {
+                    status = "CONNECTED"
+                    terminalView?.setTerminalCursorBlinkerRate(600)
+                    terminalView?.setTerminalCursorBlinkerState(true, true)
+                }
+            }
         }
         override fun logError(tag: String, message: String) { Log.e(tag, message) }
         override fun logWarn(tag: String, message: String) { Log.w(tag, message) }
@@ -133,6 +167,42 @@ internal class TermuxTerminalViewModel(application: Application) : AndroidViewMo
             Log.e(tag, message, e)
         }
         override fun logStackTrace(tag: String, e: Exception) { Log.e(tag, e.message, e) }
+    }
+
+    init {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val environment = TerminalEnvironment(
+                    homeDirectory = application.filesDir,
+                    workspaceDirectory = workspaceDirectory,
+                    cacheDirectory = application.cacheDir
+                ).create()
+                val newSession = TerminalSession(
+                    "/system/bin/sh",
+                    workspaceDirectory.absolutePath,
+                    arrayOf("-i"),
+                    environment,
+                    2000,
+                    sessionClient
+                )
+                withContext(NonCancellable + Dispatchers.Main.immediate) {
+                    if (shuttingDown) {
+                        if (newSession.getPid() > 0 && newSession.isRunning()) newSession.finishIfRunning()
+                    } else {
+                        session = newSession
+                        terminalView?.let { view ->
+                            if (view.mTermSession !== newSession) view.attachSession(newSession)
+                        }
+                        if (newSession.getPid() > 0 && newSession.isRunning()) status = "CONNECTED"
+                    }
+                }
+            } catch (error: Exception) {
+                Log.e("AnirudhTerminal", "Terminal startup failed", error)
+                withContext(NonCancellable + Dispatchers.Main.immediate) {
+                    if (!shuttingDown) status = "START FAILED"
+                }
+            }
+        }
     }
 
     fun increaseFontSize() = updateFontSize(fontSize + 1)
@@ -148,14 +218,17 @@ internal class TermuxTerminalViewModel(application: Application) : AndroidViewMo
     }
 
     fun attach(view: TerminalView) {
-        if (terminalView === view) return
-        terminalView = view
-        view.setTerminalViewClient(viewClient)
-        view.setTextSize(fontSize)
-        view.setTypeface(Typeface.MONOSPACE)
-        view.isFocusable = true
-        view.isFocusableInTouchMode = true
-        if (view.mTermSession !== session) view.attachSession(session)
+        if (terminalView !== view) {
+            terminalView = view
+            view.setTerminalViewClient(viewClient)
+            view.setTextSize(fontSize)
+            view.setTypeface(Typeface.MONOSPACE)
+            view.isFocusable = true
+            view.isFocusableInTouchMode = true
+        }
+        session?.let { activeSession ->
+            if (view.mTermSession !== activeSession) view.attachSession(activeSession)
+        }
     }
 
     fun detach(view: TerminalView) {
@@ -163,12 +236,18 @@ internal class TermuxTerminalViewModel(application: Application) : AndroidViewMo
     }
 
     fun send(bytes: ByteArray) {
-        if (session.getPid() <= 0 || !session.isRunning()) return
-        session.write(bytes, 0, bytes.size)
+        val activeSession = session ?: return
+        if (activeSession.getPid() <= 0 || !activeSession.isRunning()) return
+        activeSession.write(bytes, 0, bytes.size)
     }
 
     override fun onCleared() {
-        if (session.getPid() > 0 && session.isRunning()) session.finishIfRunning()
+        shuttingDown = true
+        val activeSession = session
+        session = null
+        if (activeSession != null && activeSession.getPid() > 0 && activeSession.isRunning()) {
+            activeSession.finishIfRunning()
+        }
         terminalView = null
         super.onCleared()
     }

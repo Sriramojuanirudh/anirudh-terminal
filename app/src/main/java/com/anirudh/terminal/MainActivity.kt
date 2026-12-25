@@ -9,6 +9,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
@@ -21,9 +22,12 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.roundToInt
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.work.Constraints
@@ -34,10 +38,10 @@ import androidx.work.WorkManager
 import java.util.concurrent.TimeUnit
 import com.termux.view.TerminalView
 
-private val Background = Color(0xFF080D16)
-private val Panel = Color(0xFF101A29)
-private val Green = Color(0xFF65E6A5)
-private val Muted = Color(0xFF91A3B8)
+private val Background = Color(0xFF090B10)
+private val Panel = Color(0xFF151B26)
+private val Green = Color(0xFFD8B56D)
+private val Muted = Color(0xFFA5ADBA)
 
 private data class MentorTip(
     val area: String, val problem: String, val example: String,
@@ -114,16 +118,55 @@ private val agentExamples = listOf(
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { MaterialTheme(colorScheme = darkColorScheme()) { ProfileGate { profile -> TerminalHome(profile) } } }
+        setContent {
+            MaterialTheme(
+                colorScheme = darkColorScheme(
+                    primary = Color(0xFFD8B56D),
+                    onPrimary = Color(0xFF17130B),
+                    secondary = Color(0xFFB99A60),
+                    onSecondary = Color(0xFF17130B),
+                    background = Color(0xFF090B10),
+                    onBackground = Color(0xFFF4F0E8),
+                    surface = Color(0xFF151B26),
+                    onSurface = Color(0xFFF4F0E8),
+                    surfaceVariant = Color(0xFF202938),
+                    onSurfaceVariant = Color(0xFFC8CFD9),
+                    outline = Color(0xFF465164),
+                    error = Color(0xFFF08A86)
+                )
+            ) { ProfileGate { profile -> TerminalHome(profile) } }
+        }
     }
 }
 
 @Composable
 private fun TerminalHome(profile: LocalUserProfile, model: TermuxTerminalViewModel = viewModel()) {
     var selectedTab by rememberSaveable { mutableStateOf(0) }
+    var learningVisited by remember { mutableStateOf(false) }
+    var projectsVisited by remember { mutableStateOf(false) }
+    var networkLabVisited by remember { mutableStateOf(false) }
+    var enterpriseStudioVisited by remember { mutableStateOf(false) }
     var agentVisible by rememberSaveable { mutableStateOf(false) }
+    var autopilotVisible by rememberSaveable { mutableStateOf(false) }
+    var commandGuideVisible by rememberSaveable { mutableStateOf(false) }
     val context = androidx.compose.ui.platform.LocalContext.current
+    val agentPositionPrefs = remember(context) {
+        context.getSharedPreferences("anirudh_agent_launcher", android.content.Context.MODE_PRIVATE)
+    }
+    var agentOffsetX by rememberSaveable {
+        mutableFloatStateOf(agentPositionPrefs.getFloat("offset_x", 0f))
+    }
+    var agentOffsetY by rememberSaveable {
+        mutableFloatStateOf(agentPositionPrefs.getFloat("offset_y", 0f))
+    }
     val notificationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    LaunchedEffect(selectedTab) {
+        if (selectedTab == 1) learningVisited = true
+        if (selectedTab == 2) projectsVisited = true
+        if (selectedTab == 3) networkLabVisited = true
+        if (selectedTab == 4) enterpriseStudioVisited = true
+        model.setTerminalVisible(selectedTab == 0)
+    }
     LaunchedEffect(Unit) {
         TerminalNotifications.ensureChannels(context)
         val request = PeriodicWorkRequestBuilder<WeeklyQualityCheckWorker>(24, TimeUnit.HOURS)
@@ -139,23 +182,59 @@ private fun TerminalHome(profile: LocalUserProfile, model: TermuxTerminalViewMod
         }
     }
 
-    Scaffold(
+    BoxWithConstraints {
+        val maxDragX = with(androidx.compose.ui.platform.LocalDensity.current) {
+            (maxWidth - 76.dp).coerceAtLeast(0.dp).toPx()
+        }
+        val maxDragY = with(androidx.compose.ui.platform.LocalDensity.current) {
+            (maxHeight - 160.dp).coerceAtLeast(0.dp).toPx()
+        }
+        Scaffold(
         containerColor = Background,
         floatingActionButton = {
-            ExtendedFloatingActionButton(
+            FloatingActionButton(
                 onClick = { agentVisible = true },
-                containerColor = Green,
-                contentColor = Color(0xFF07120D),
-                icon = { Text("✦", fontSize = 20.sp) },
-                text = { Text("AGENT", letterSpacing = 1.sp) }
-            )
+                modifier = Modifier
+                    .offset { IntOffset(agentOffsetX.roundToInt(), agentOffsetY.roundToInt()) }
+                    .pointerInput(maxDragX, maxDragY) {
+                        detectDragGestures(
+                            onDragEnd = {
+                                agentPositionPrefs.edit()
+                                    .putFloat("offset_x", agentOffsetX)
+                                    .putFloat("offset_y", agentOffsetY)
+                                    .apply()
+                            },
+                            onDragCancel = {
+                                agentPositionPrefs.edit()
+                                    .putFloat("offset_x", agentOffsetX)
+                                    .putFloat("offset_y", agentOffsetY)
+                                    .apply()
+                            }
+                        ) { change, dragAmount ->
+                            change.consume()
+                            agentOffsetX = (agentOffsetX + dragAmount.x).coerceIn(-maxDragX, 0f)
+                            agentOffsetY = (agentOffsetY + dragAmount.y).coerceIn(-maxDragY, 0f)
+                        }
+                    },
+                containerColor = Color(0xFF0B101A),
+                contentColor = Green,
+            ) {
+                Text("A✦", color = Green, fontSize = 21.sp,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.Black)
+            }
         },
         bottomBar = {
-            NavigationBar(containerColor = Panel) {
-                NavigationBarItem(selected = selectedTab == 0, onClick = { selectedTab = 0 },
+            NavigationBar(containerColor = Panel, tonalElevation = 8.dp) {
+                NavigationBarItem(selected = selectedTab == 0, onClick = { model.setTerminalVisible(true); selectedTab = 0 },
                     icon = { Text("⌘", fontSize = 18.sp) }, label = { Text("Terminal") })
-                NavigationBarItem(selected = selectedTab == 1, onClick = { selectedTab = 1 },
+                NavigationBarItem(selected = selectedTab == 1, onClick = { learningVisited = true; model.setTerminalVisible(false); selectedTab = 1 },
                     icon = { Text("▤", fontSize = 18.sp) }, label = { Text("Learn") })
+                NavigationBarItem(selected = selectedTab == 2, onClick = { projectsVisited = true; model.setTerminalVisible(false); selectedTab = 2 },
+                    icon = { Text("▣", fontSize = 18.sp) }, label = { Text("Projects") })
+                NavigationBarItem(selected = selectedTab == 3, onClick = { networkLabVisited = true; model.setTerminalVisible(false); selectedTab = 3 },
+                    icon = { Text("⌁", fontSize = 18.sp) }, label = { Text("Lab") })
+                NavigationBarItem(selected = selectedTab == 4, onClick = { enterpriseStudioVisited = true; model.setTerminalVisible(false); selectedTab = 4 },
+                    icon = { Text("▦", fontSize = 18.sp) }, label = { Text("Studio") })
             }
         }
     ) { innerPadding ->
@@ -164,46 +243,124 @@ private fun TerminalHome(profile: LocalUserProfile, model: TermuxTerminalViewMod
                 .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween) {
-                Column {
-                    Text("ANIRUDH TERMINAL", color = Color.White, fontSize = 19.sp, letterSpacing = 1.sp)
-                    Text(if (selectedTab == 0) "ANDROID DEVELOPER ENVIRONMENT" else "BEGINNER TO ADVANCED",
-                        color = Green, fontSize = 9.sp, letterSpacing = 1.2.sp)
-                }
-                Surface(color = Panel, shape = RoundedCornerShape(50)) {
-                    Text("@${profile.username}",
-                        color = Green, fontSize = 9.sp,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp))
+            Surface(color = Panel, shape = RoundedCornerShape(18.dp)) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 13.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text("ANIRUDH TERMINAL", color = Color.White, fontSize = 18.sp,
+                            letterSpacing = 1.3.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                        Text(
+                            when (selectedTab) {
+                                0 -> "YOUR PRIVATE DEVELOPER WORKSPACE"
+                                1 -> "LEARN BY DOING • 60 MODULES"
+                                2 -> "CREATE • BROWSE • EDIT"
+                                3 -> "OFFLINE SIMULATION • ONLINE CONNECTIVITY"
+                                else -> "COMPANY WORKSPACES • CONFIGURABLE BUSINESS SOFTWARE"
+                            },
+                            color = Green, fontSize = 9.sp, letterSpacing = 1.sp
+                        )
+                    }
+                    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Surface(color = Color(0xFF2B261B), shape = RoundedCornerShape(50)) {
+                            Text("LOCAL • PRIVATE", color = Green, fontSize = 8.sp,
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp))
+                        }
+                        Text("@${profile.username}", color = Muted, fontSize = 9.sp)
+                    }
                 }
             }
-            if (selectedTab == 0) {
-                TerminalPanel(model, Modifier.weight(1f))
-            } else {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    contentPadding = PaddingValues(bottom = 88.dp)
-                ) { item { TerminalLearningScreen(profile.id, onEnableNotifications = enableNotifications) } }
+            Button(
+                onClick = { autopilotVisible = true },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color(0xFFD8B56D),
+                    contentColor = Color(0xFF17130B)
+                )
+            ) {
+                Text(
+                    "✦  OPEN ANIRUDH AUTOPILOT",
+                    fontSize = 12.sp,
+                    letterSpacing = 0.8.sp,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
+                )
             }
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                Box(Modifier.then(if (selectedTab == 0) Modifier.fillMaxSize() else Modifier.size(0.dp))) {
+                    Column(Modifier.fillMaxSize()) {
+                        TerminalPanel(model, Modifier.weight(1f))
+                    }
+                }
+                if (learningVisited) {
+                    Box(Modifier.then(if (selectedTab == 1) Modifier.fillMaxSize() else Modifier.size(0.dp))) {
+                        TerminalLearningScreen(
+                            profile.id,
+                            modifier = Modifier.fillMaxSize(),
+                            onEnableNotifications = enableNotifications
+                        )
+                    }
+                }
+                if (projectsVisited) {
+                    Box(Modifier.then(if (selectedTab == 2) Modifier.fillMaxSize() else Modifier.size(0.dp))) {
+                        ProjectWorkspaceScreen()
+                    }
+                }
+                if (networkLabVisited) {
+                    Box(Modifier.then(if (selectedTab == 3) Modifier.fillMaxSize() else Modifier.size(0.dp))) {
+                        NetworkLabScreen()
+                    }
+                }
+                if (enterpriseStudioVisited) {
+                    Box(Modifier.then(if (selectedTab == 4) Modifier.fillMaxSize() else Modifier.size(0.dp))) {
+                        EnterpriseStudioScreen(modifier = Modifier.fillMaxSize())
+                    }
+                }
+            }
+        }
         }
     }
 
     if (agentVisible) {
-        AgentBottomSheet(
+        PremiumAgentSheet(
             onDismiss = { agentVisible = false },
+            onOpenCommandGuide = {
+                agentVisible = false
+                commandGuideVisible = true
+            }
+        )
+    }
+
+    if (commandGuideVisible) {
+        AgentBottomSheet(
+            onDismiss = { commandGuideVisible = false },
             connected = model.status == "CONNECTED",
             onRunExample = { command ->
                 model.send((command + "\n").toByteArray(Charsets.UTF_8))
                 selectedTab = 0
-                agentVisible = false
+                commandGuideVisible = false
             }
         )
+    }
+
+
+    if (autopilotVisible) {
+        AutopilotControlSheet(onDismiss = { autopilotVisible = false })
     }
 }
 
 @Composable
 private fun TerminalPanel(model: TermuxTerminalViewModel, terminalAreaModifier: Modifier) {
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text("LIVE TERMINAL", color = Green, fontSize = 10.sp, letterSpacing = 1.4.sp,
+            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+        Text("Type a command in the console below. Your shell runs locally on this device.",
+            color = Muted, fontSize = 11.sp)
+    }
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         StatusChip("DEVICE", "ANDROID")
@@ -212,7 +369,7 @@ private fun TerminalPanel(model: TermuxTerminalViewModel, terminalAreaModifier: 
     }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("TEXT SIZE", color = Muted, fontSize = 10.sp, letterSpacing = 1.sp)
+        Text("DISPLAY SIZE", color = Muted, fontSize = 10.sp, letterSpacing = 1.sp)
         Spacer(Modifier.weight(1f))
         OutlinedButton(onClick = model::decreaseFontSize, modifier = Modifier.heightIn(min = 44.dp),
             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)) { Text("A−", color = Green, fontSize = 16.sp) }
@@ -221,7 +378,7 @@ private fun TerminalPanel(model: TermuxTerminalViewModel, terminalAreaModifier: 
             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)) { Text("A+", color = Green, fontSize = 16.sp) }
         TextButton(onClick = model::resetFontSize, modifier = Modifier.heightIn(min = 44.dp)) { Text("RESET", color = Muted, fontSize = 10.sp) }
     }
-    Surface(color = Color.Black, shape = RoundedCornerShape(12.dp),
+    Surface(color = Color(0xFF05070B), shape = RoundedCornerShape(16.dp),
         modifier = terminalAreaModifier.fillMaxWidth()) {
         AndroidView(modifier = Modifier.fillMaxSize(),
             factory = { context -> TerminalView(context, null).also(model::attach) },
@@ -238,7 +395,7 @@ private fun TerminalPanel(model: TermuxTerminalViewModel, terminalAreaModifier: 
         TerminalKey("←", model.status == "CONNECTED") { model.send(byteArrayOf(27, 91, 68)) }
         TerminalKey("→", model.status == "CONNECTED") { model.send(byteArrayOf(27, 91, 67)) }
     }
-    Text("Pinch to zoom • Android local shell • No root access", color = Muted, fontSize = 10.sp)
+    Text("ANDROID LOCAL SHELL  •  NO ROOT ACCESS  •  YOUR SESSION STAYS ON THIS DEVICE", color = Muted, fontSize = 9.sp)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -259,8 +416,8 @@ private fun AgentBottomSheet(onDismiss: () -> Unit, connected: Boolean, onRunExa
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Panel, contentColor = Color.White) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("ANIRUDH AGENT", color = Green, fontSize = 11.sp, letterSpacing = 1.5.sp)
-            Text("Patient, practical command-line mentor", style = MaterialTheme.typography.headlineSmall)
+            Text("ANIRUDH COMMAND GUIDE", color = Green, fontSize = 11.sp, letterSpacing = 1.5.sp)
+            Text("Find the right command. Understand it before you run it.", style = MaterialTheme.typography.headlineSmall)
             Text("Offline guidance • No account • No root • Approval before command execution",
                 color = Muted, style = MaterialTheme.typography.bodySmall)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -268,12 +425,12 @@ private fun AgentBottomSheet(onDismiss: () -> Unit, connected: Boolean, onRunExa
                     FilterChip(selected = agentMode == mode, onClick = { agentMode = mode },
                         label = { Text(mode) },
                         colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Green,
-                            selectedLabelColor = Color(0xFF07120D)))
+                            selectedLabelColor = Color(0xFF17130B)))
                 }
             }
             if (agentMode == "Coach") {
             Text("Search the reviewed command library. Select a guide to see its purpose and exact command before approving it.",
-                color = Color(0xFFD5DFEA), style = MaterialTheme.typography.bodyMedium)
+                color = Color(0xFFE1E5EC), style = MaterialTheme.typography.bodyMedium)
             OutlinedTextField(
                 value = search, onValueChange = { search = it },
                 modifier = Modifier.fillMaxWidth(),
@@ -291,7 +448,7 @@ private fun AgentBottomSheet(onDismiss: () -> Unit, connected: Boolean, onRunExa
                     FilterChip(selected = category == item, onClick = { category = item },
                         label = { Text(item) },
                         colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Green,
-                            selectedLabelColor = Color(0xFF07120D)))
+                            selectedLabelColor = Color(0xFF17130B)))
                 }
             }
             Text("${filtered.size} COMMAND GUIDES", color = Green, fontSize = 10.sp)
@@ -313,16 +470,16 @@ private fun AgentBottomSheet(onDismiss: () -> Unit, connected: Boolean, onRunExa
                     color = Muted, style = MaterialTheme.typography.bodySmall)
             }
             selected?.let { example ->
-                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF17263A))) {
+                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF202938))) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("REVIEW BEFORE EXECUTION", color = Green, fontSize = 10.sp)
                         Text(example.title, style = MaterialTheme.typography.titleMedium)
                         Text(example.command, color = Green, style = MaterialTheme.typography.bodyLarge)
-                        Text(example.explanation, color = Color(0xFFD5DFEA), style = MaterialTheme.typography.bodyMedium)
+                        Text(example.explanation, color = Color(0xFFE1E5EC), style = MaterialTheme.typography.bodyMedium)
                         Text(example.caution, color = Muted, fontSize = 11.sp)
                         Button(onClick = { onRunExample(example.command) }, enabled = connected,
                             modifier = Modifier.fillMaxWidth(),
-                            colors = ButtonDefaults.buttonColors(containerColor = Green, contentColor = Color(0xFF07120D))) {
+                            colors = ButtonDefaults.buttonColors(containerColor = Green, contentColor = Color(0xFF17130B))) {
                             Text(if (connected) "APPROVE AND RUN THIS COMMAND" else "TERMINAL NOT CONNECTED")
                         }
                     }
@@ -333,7 +490,7 @@ private fun AgentBottomSheet(onDismiss: () -> Unit, connected: Boolean, onRunExa
             } else {
                 Text("COMMON TERMINAL PROBLEMS", color = Green, fontSize = 10.sp, letterSpacing = 1.sp)
                 Text("Choose a problem. The separate Mentor Output panel below gives a real-world example and a practical fix.",
-                    color = Color(0xFFD5DFEA), style = MaterialTheme.typography.bodySmall)
+                    color = Color(0xFFE1E5EC), style = MaterialTheme.typography.bodySmall)
                 val areas = listOf("Syntax & Usability", "Environment & Shells", "Safety & Blind Execution", "Performance & Workflow")
                 areas.forEach { area ->
                     Text(area, color = Green, style = MaterialTheme.typography.titleSmall)
@@ -345,20 +502,20 @@ private fun AgentBottomSheet(onDismiss: () -> Unit, connected: Boolean, onRunExa
                     }
                 }
                 selectedTip?.let { tip ->
-                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF17263A))) {
+                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF202938))) {
                         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("MENTOR OUTPUT PANEL", color = Green, fontSize = 10.sp, letterSpacing = 1.sp)
                             Text(tip.problem, color = Color.White, style = MaterialTheme.typography.titleMedium)
                             Text("REAL-WORLD EXAMPLE", color = Green, fontSize = 10.sp)
-                            Text(tip.example, color = Color(0xFFE5EDF7), style = MaterialTheme.typography.bodyMedium)
+                            Text(tip.example, color = Color(0xFFF4F0E8), style = MaterialTheme.typography.bodyMedium)
                             Text("WHY IT HAPPENS", color = Green, fontSize = 10.sp)
-                            Text(tip.explanation, color = Color(0xFFD5DFEA), style = MaterialTheme.typography.bodySmall)
+                            Text(tip.explanation, color = Color(0xFFE1E5EC), style = MaterialTheme.typography.bodySmall)
                             Text("QUICK FIX", color = Green, fontSize = 10.sp)
-                            Text(tip.fix, color = Color(0xFFD5DFEA), style = MaterialTheme.typography.bodySmall)
+                            Text(tip.fix, color = Color(0xFFE1E5EC), style = MaterialTheme.typography.bodySmall)
                         }
                     }
                 }
-                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF101A29))) {
+                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF151B26))) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                         Text("THE 5 GOLDEN RULES", color = Green, fontSize = 11.sp, letterSpacing = 1.sp)
                         listOf(
@@ -367,7 +524,7 @@ private fun AgentBottomSheet(onDismiss: () -> Unit, connected: Boolean, onRunExa
                             "3. Never run unknown scripts or paste commands blindly.",
                             "4. Avoid admin/root privileges unless truly required.",
                             "5. Back up important data, verify targets and stop runaway work early."
-                        ).forEach { Text("✓  $it", color = Color(0xFFD5DFEA), style = MaterialTheme.typography.bodySmall) }
+                        ).forEach { Text("✓  $it", color = Color(0xFFE1E5EC), style = MaterialTheme.typography.bodySmall) }
                     }
                 }
                 Text("Shell note: examples compare Windows PowerShell/CMD, macOS Zsh and Linux Bash. The app's own shell is Android /system/bin/sh, so commands and paths can differ.",

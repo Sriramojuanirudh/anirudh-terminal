@@ -1,6 +1,8 @@
 package com.anirudh.terminal
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -9,6 +11,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private data class TerminalLesson(
     val id: String, val level: String, val title: String, val explanation: String,
@@ -143,11 +148,28 @@ private val lessons = listOf(
 )
 
 @Composable
-internal fun TerminalLearningScreen(profileId: String, onEnableNotifications: () -> Unit = {}) {
+internal fun TerminalLearningScreen(
+    profileId: String,
+    modifier: Modifier = Modifier,
+    onEnableNotifications: () -> Unit = {}
+) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val submitting = remember { mutableStateMapOf<String, Boolean>() }
+    val assessmentSaveErrors = remember { mutableStateMapOf<String, String>() }
     val prefs = remember(profileId) {
         context.getSharedPreferences("terminal_learning_$profileId", android.content.Context.MODE_PRIVATE)
     }
+    val practicePrefs = remember(profileId) {
+        context.getSharedPreferences("terminal_practice_$profileId", android.content.Context.MODE_PRIVATE)
+    }
+    var practiceCompletedCount by remember(profileId) {
+        mutableIntStateOf(TerminalPracticeCatalog.completedCount(
+            practicePrefs.getStringSet("completed", emptySet()) ?: emptySet()
+        ))
+    }
+    var practiceLabExpanded by rememberSaveable(profileId) { mutableStateOf(false) }
+    var practiceIndex by rememberSaveable(profileId) { mutableIntStateOf(0) }
     val legacyPrefs = remember {
         context.getSharedPreferences("terminal_learning", android.content.Context.MODE_PRIVATE)
     }
@@ -164,35 +186,46 @@ internal fun TerminalLearningScreen(profileId: String, onEnableNotifications: ()
     val submitted = remember { mutableStateMapOf<String, Boolean>() }
     val assessmentStore = remember(profileId) { LessonAssessmentStore(context, profileId) }
     val badgeStore = remember(profileId) { AchievementBadgeStore(context, profileId) }
-    var stageProgress by remember(profileId) {
-        mutableStateOf(badgeStore.progress(completed.toSet()))
+    var stageProgress by remember(profileId) { mutableStateOf(emptyList<LearningStageProgress>()) }
+    var courseCompletion by remember(profileId) {
+        mutableStateOf(LearningStageProgress(AchievementBadgeStore.COURSE_COMPLETION, 0, null))
     }
     LaunchedEffect(profileId, completed.toList()) {
-        badgeStore.sync(completed.toSet()).forEach {
-            TerminalNotifications.showBadge(context, it)
+        val completedSnapshot = completed.toSet()
+        val badgeSnapshot = withContext(Dispatchers.IO) {
+            val newlyEarned = badgeStore.sync(completedSnapshot)
+            Triple(newlyEarned, badgeStore.progress(completedSnapshot), badgeStore.courseProgress(completedSnapshot))
         }
-        stageProgress = badgeStore.progress(completed.toSet())
+        badgeSnapshot.first.forEach { TerminalNotifications.showBadge(context, it) }
+        stageProgress = badgeSnapshot.second
+        courseCompletion = badgeSnapshot.third
     }
-    val assessmentStats = remember(profileId) {
-        mutableStateMapOf<String, LessonAssessmentStats>().apply {
-            putAll(assessmentStore.allStats(lessons.map { it.id }))
+    val assessmentStats = remember(profileId) { mutableStateMapOf<String, LessonAssessmentStats>() }
+    LaunchedEffect(profileId) {
+        val loaded = withContext(Dispatchers.IO) { assessmentStore.allStats(lessons.map { it.id }) }
+        assessmentStats.clear()
+        assessmentStats.putAll(loaded)
+    }
+    val completedSnapshot = completed.toSet()
+    val statsSnapshot = assessmentStats.toMap()
+    val moduleSnapshots = remember(completedSnapshot, statsSnapshot) {
+        lessons.mapIndexed { index, lesson ->
+            val stats = statsSnapshot[lesson.id] ?: LessonAssessmentStats()
+            LearningModuleSnapshot(
+                id = lesson.id,
+                title = lesson.title,
+                order = index,
+                completed = lesson.id in completedSnapshot,
+                attempts = stats.attempts,
+                correctAnswers = stats.correctAnswers,
+                correctStreak = stats.streak,
+                nextReviewAt = stats.nextReviewAt
+            )
         }
     }
-    val now = System.currentTimeMillis()
-    val moduleSnapshots = lessons.mapIndexed { index, lesson ->
-        val stats = assessmentStats[lesson.id] ?: LessonAssessmentStats()
-        LearningModuleSnapshot(
-            id = lesson.id,
-            title = lesson.title,
-            order = index,
-            completed = lesson.id in completed,
-            attempts = stats.attempts,
-            correctAnswers = stats.correctAnswers,
-            correctStreak = stats.streak,
-            nextReviewAt = stats.nextReviewAt
-        )
+    val recommendation = remember(moduleSnapshots) {
+        LearningEngine.recommend(moduleSnapshots, System.currentTimeMillis())
     }
-    val recommendation = LearningEngine.recommend(moduleSnapshots, now)
     val nextMission = recommendation?.let { target ->
         lessons.firstOrNull { it.id == target.moduleId }
     }
@@ -202,14 +235,15 @@ internal fun TerminalLearningScreen(profileId: String, onEnableNotifications: ()
     val learnerLevel = (xp / 150) + 1
     val xpIntoLevel = xp % 150
 
-    Column(Modifier.fillMaxWidth().padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("TERMINAL QUEST", color = Color(0xFF65E6A5), fontSize = 11.sp, letterSpacing = 1.5.sp)
-        Text("Learn. Practise. Level up.", color = Color.White, style = MaterialTheme.typography.headlineSmall)
-        Text("Build real terminal skills through short missions, safe practice and knowledge checks. Earn XP for mastering each module.",
-            color = Color(0xFFB6C4D5), style = MaterialTheme.typography.bodyMedium)
-        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF17263A))) {
+    LazyColumn(modifier.fillMaxSize().padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item { Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("YOUR LEARNING JOURNEY", color = Color(0xFFD8B56D), fontSize = 11.sp, letterSpacing = 1.5.sp)
+        Text("Build skills. Prove your progress.", color = Color.White, style = MaterialTheme.typography.headlineSmall)
+        Text("A guided 60-module path from your first command to advanced developer workflows. Learn a concept, practise safely and check what you understand.",
+            color = Color(0xFFC8CFD9), style = MaterialTheme.typography.bodyMedium)
+        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF202938))) {
             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("STUDENT COACH • OFFLINE", color = Color(0xFFFFD779), fontSize = 10.sp, letterSpacing = 1.sp)
+                Text("YOUR NEXT RECOMMENDED STEP • OFFLINE", color = Color(0xFFFFD779), fontSize = 10.sp, letterSpacing = 1.sp)
                 Text(
                     if (nextMission != null) (if (dueReview) "Review due: ${nextMission.title}" else "Recommended: ${nextMission.title}") else "All current missions completed. Revise and practise again.",
                     color = Color.White, style = MaterialTheme.typography.titleMedium
@@ -222,79 +256,113 @@ internal fun TerminalLearningScreen(profileId: String, onEnableNotifications: ()
                         completed.size < lessons.size -> recommendation?.reason ?: "Continue with the next module."
                         else -> recommendation?.reason ?: "You have completed this curriculum. Revisit difficult topics and practise on real projects."
                     },
-                    color = Color(0xFFB6C4D5), style = MaterialTheme.typography.bodySmall
+                    color = Color(0xFFC8CFD9), style = MaterialTheme.typography.bodySmall
                 )
                 Text("Coach recommendations are calculated on-device from completed missions. No learning history is uploaded.",
-                    color = Color(0xFF91A3B8), fontSize = 10.sp)
+                    color = Color(0xFFA5ADBA), fontSize = 10.sp)
             }
         }
-        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF17263A))) {
+        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF202938))) {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("LEVEL $learnerLevel", color = Color(0xFF65E6A5), style = MaterialTheme.typography.titleLarge)
+                    Text("LEVEL $learnerLevel", color = Color(0xFFD8B56D), style = MaterialTheme.typography.titleLarge)
                     Text("$xp XP", color = Color.White, style = MaterialTheme.typography.titleMedium)
                 }
                 LinearProgressIndicator(progress = { xpIntoLevel / 150f }, modifier = Modifier.fillMaxWidth(),
-                    color = Color(0xFFFFC857), trackColor = Color(0xFF26364A))
+                    color = Color(0xFFFFC857), trackColor = Color(0xFF343B49))
                 Text("$xpIntoLevel / 150 XP to next level • +50 XP per completed module",
-                    color = Color(0xFFB6C4D5), fontSize = 11.sp)
-                Text("12 STAGE ACHIEVEMENTS", color = Color(0xFFFFC857), fontSize = 10.sp, letterSpacing = 1.sp)
-                Text("Pass all five module assessments in a stage to earn its permanent badge.", color = Color(0xFFB6C4D5), fontSize = 11.sp)
+                    color = Color(0xFFC8CFD9), fontSize = 11.sp)
+                Text("12 STAGE MEDALS + 1 FINAL COURSE MEDAL", color = Color(0xFFFFC857), fontSize = 10.sp, letterSpacing = 1.sp)
+                Text("Pass all five checks in each stage to earn its medal. Pass all 60 modules to earn the final Terminal Master medal.", color = Color(0xFFC8CFD9), fontSize = 11.sp)
                 OutlinedButton(onClick = onEnableNotifications, modifier = Modifier.fillMaxWidth()) {
-                    Text("ENABLE ACHIEVEMENT & WEEKLY TEST ALERTS", color = Color(0xFF65E6A5))
+                    Text("ENABLE ACHIEVEMENT & WEEKLY TEST ALERTS", color = Color(0xFFD8B56D))
                 }
-                stageProgress.forEach { stage ->
-                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text((if (stage.isEarned) "★ " else "○ ") + stage.badge.title,
-                                color = if (stage.isEarned) Color(0xFFFFD779) else Color(0xFFD5DFEA), fontSize = 11.sp)
-                            Text(if (stage.isEarned) "EARNED" else "${stage.completedModules}/${stage.totalModules}",
-                                color = if (stage.isEarned) Color(0xFF65E6A5) else Color(0xFF91A3B8), fontSize = 10.sp)
-                        }
-                        LinearProgressIndicator(
-                            progress = { stage.completedModules.toFloat() / stage.totalModules.toFloat() },
-                            modifier = Modifier.fillMaxWidth().height(4.dp),
-                            color = if (stage.isEarned) Color(0xFFFFC857) else Color(0xFF65E6A5),
-                            trackColor = Color(0xFF26364A)
-                        )
-                    }
-                }
+                AchievementGallery(profileId = profileId, stages = stageProgress, courseCompletion = courseCompletion)
             }
         }
-        Text("TERMINAL LEARNING PATH", color = Color(0xFF65E6A5), fontSize = 11.sp, letterSpacing = 1.5.sp)
-        Text("From first command to confident workflows", color = Color.White, style = MaterialTheme.typography.headlineSmall)
+        Text("THE LEARNING PATH", color = Color(0xFFD8B56D), fontSize = 11.sp, letterSpacing = 1.5.sp)
+        Text("60 focused modules. 12 skill stages.", color = Color.White, style = MaterialTheme.typography.headlineSmall)
         Text("A 60-module developer programme across 12 stages: terminal skills, programming, web, databases, APIs, security, engineering, cloud and DevOps. Includes Android shell notes, examples and knowledge checks.",
-            color = Color(0xFFB6C4D5), style = MaterialTheme.typography.bodyMedium)
-        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF101A29))) {
+            color = Color(0xFFC8CFD9), style = MaterialTheme.typography.bodyMedium)
+        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF151B26))) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("${completed.size} of ${lessons.size} modules passed", color = Color.White)
                 LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth(),
-                    color = Color(0xFF65E6A5), trackColor = Color(0xFF26364A))
-                Text("Answer correctly to complete a mission. Progress and XP stay on this device.", color = Color(0xFF91A3B8), fontSize = 11.sp)
+                    color = Color(0xFFD8B56D), trackColor = Color(0xFF343B49))
+                Text("Answer correctly to complete a mission. Progress and XP stay on this device.", color = Color(0xFFA5ADBA), fontSize = 11.sp)
             }
         }
-        lessons.forEach { item ->
+        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF151B26))) {
+            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Text("PRACTICE PROGRESS", color = Color(0xFFD8B56D), fontSize = 10.sp, letterSpacing = 1.sp)
+                Text("$practiceCompletedCount of ${TerminalPracticeCatalog.challenges.size} drills passed",
+                    color = Color.White, style = MaterialTheme.typography.titleMedium)
+                LinearProgressIndicator(
+                    progress = { practiceCompletedCount.toFloat() / TerminalPracticeCatalog.challenges.size.toFloat() },
+                    modifier = Modifier.fillMaxWidth(),
+                    color = Color(0xFFD8B56D),
+                    trackColor = Color(0xFF343B49)
+                )
+                Text("Complete the hands-on challenge inside each of the first 20 modules. Answers are checked locally; commands are never executed.",
+                    color = Color(0xFFA5ADBA), fontSize = 11.sp)
+            }
+        }
+        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF202938))) {
+            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("PRACTICE STUDIO", color = Color(0xFFD8B56D), fontSize = 11.sp, letterSpacing = 1.2.sp)
+                Text("20 short, hands-on command drills", color = Color.White, style = MaterialTheme.typography.titleLarge)
+                Text("Practise commands here without running them on your device. Submit an answer, reveal a hint and learn why it works.",
+                    color = Color(0xFFC8CFD9), style = MaterialTheme.typography.bodySmall)
+                Button(onClick = { practiceLabExpanded = !practiceLabExpanded }, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (practiceLabExpanded) "CLOSE PRACTICE STUDIO" else "START PRACTISING")
+                }
+                if (practiceLabExpanded) {
+                    val challenges = TerminalPracticeCatalog.challenges
+                    val challenge = challenges[practiceIndex.coerceIn(0, challenges.lastIndex)]
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        TextButton(onClick = { practiceIndex = (practiceIndex - 1).coerceAtLeast(0) }, enabled = practiceIndex > 0) {
+                            Text("PREVIOUS", color = Color(0xFFD8B56D))
+                        }
+                        Text("${practiceIndex + 1} / ${challenges.size}", color = Color(0xFFC8CFD9), modifier = Modifier.padding(top = 12.dp))
+                        TextButton(onClick = { practiceIndex = (practiceIndex + 1).coerceAtMost(challenges.lastIndex) }, enabled = practiceIndex < challenges.lastIndex) {
+                            Text("NEXT", color = Color(0xFFD8B56D))
+                        }
+                    }
+                    TerminalPracticePanel(
+                        profileId = profileId,
+                        challenge = challenge,
+                        onProgressChanged = {
+                            practiceCompletedCount = TerminalPracticeCatalog.completedCount(
+                                practicePrefs.getStringSet("completed", emptySet()) ?: emptySet()
+                            )
+                        }
+                    )
+                }
+            }
+        }
+        } }
+        items(lessons, key = { it.id }) { item ->
             val done = item.id in completed
             val open = item.id in expanded
-            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF101A29))) {
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF151B26))) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("MODULE ${item.id} • ${item.level}", color = Color(0xFF65E6A5), fontSize = 10.sp)
-                        Text(if (done) "CLEARED ✓  +50 XP" else "MISSION READY", color = if (done) Color(0xFFFFD779) else Color(0xFFB6C4D5), fontSize = 10.sp)
+                        Text("MODULE ${item.id} • ${item.level}", color = Color(0xFFD8B56D), fontSize = 10.sp)
+                        Text(if (done) "CLEARED ✓  +50 XP" else "MISSION READY", color = if (done) Color(0xFFFFD779) else Color(0xFFC8CFD9), fontSize = 10.sp)
                     }
                     Text(item.title, color = Color.White, style = MaterialTheme.typography.titleMedium)
                     TextButton(onClick = { if (open) expanded.remove(item.id) else expanded.add(item.id) }) {
-                        Text(if (open) "Hide module ▲" else "Open module ▼", color = Color(0xFF65E6A5))
+                        Text(if (open) "Hide module ▲" else "Open module ▼", color = Color(0xFFD8B56D))
                     }
                     if (open) {
-                        Text(item.explanation, color = Color(0xFFB6C4D5), style = MaterialTheme.typography.bodyMedium)
-                        Text("EXAMPLE PANEL", color = Color(0xFF65E6A5), fontSize = 10.sp)
-                        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF17263A))) {
-                            Text(item.example, color = Color(0xFFE5EDF7), fontSize = 13.sp, modifier = Modifier.fillMaxWidth().padding(12.dp))
+                        Text(item.explanation, color = Color(0xFFC8CFD9), style = MaterialTheme.typography.bodyMedium)
+                        Text("EXAMPLE PANEL", color = Color(0xFFD8B56D), fontSize = 10.sp)
+                        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF202938))) {
+                            Text(item.example, color = Color(0xFFF4F0E8), fontSize = 13.sp, modifier = Modifier.fillMaxWidth().padding(12.dp))
                         }
-                        Text("PRACTICE", color = Color(0xFF65E6A5), fontSize = 10.sp)
-                        Text(item.practice, color = Color(0xFFB6C4D5), style = MaterialTheme.typography.bodySmall)
-                        Text("KNOWLEDGE CHECK", color = Color(0xFF65E6A5), fontSize = 10.sp)
+                        Text("PRACTICE", color = Color(0xFFD8B56D), fontSize = 10.sp)
+                        Text(item.practice, color = Color(0xFFC8CFD9), style = MaterialTheme.typography.bodySmall)
+                        Text("KNOWLEDGE CHECK", color = Color(0xFFD8B56D), fontSize = 10.sp)
                         Text(item.question, color = Color.White)
                         item.options.forEachIndexed { index, option ->
                             OutlinedButton(
@@ -316,51 +384,71 @@ internal fun TerminalLearningScreen(profileId: String, onEnableNotifications: ()
                             Text(
                                 if (correct) "Correct. ${if (done) "Knowledge check passed again." else "Mission completed."}"
                                 else "Not quite. Review the explanation, choose again and resubmit.",
-                                color = if (correct) Color(0xFF65E6A5) else Color(0xFFFFC078)
+                                color = if (correct) Color(0xFFD8B56D) else Color(0xFFFFC078)
                             )
-                            Text(item.reason, color = Color(0xFFB6C4D5), style = MaterialTheme.typography.bodySmall)
+                            Text(item.reason, color = Color(0xFFC8CFD9), style = MaterialTheme.typography.bodySmall)
                         }
                         if (stats.attempts > 0) {
                             val mastery = moduleSnapshots.firstOrNull { it.id == item.id }
                             Text(
                                 "Attempts: ${stats.attempts} • Accuracy: ${stats.accuracyPercent}% • Streak: ${stats.streak} • ${mastery?.masteryLabel ?: "BUILDING EVIDENCE"}",
-                                color = Color(0xFF91A3B8), fontSize = 10.sp
+                                color = Color(0xFFA5ADBA), fontSize = 10.sp
                             )
                         }
                         Button(
                             onClick = {
-                                if (answer != null) {
-                                    val correct = answer == item.correct
-                                    assessmentStats[item.id] = assessmentStore.recordAnswer(item.id, correct)
-                                    submitted[item.id] = true
-                                    if (correct && !done) {
-                                        completed.add(item.id)
-                                        prefs.edit().putStringSet("completed_lessons", completed.toSet()).apply()
+                                val selectedAnswer = answer
+                                if (selectedAnswer != null && submitting[item.id] != true) {
+                                    val correct = selectedAnswer == item.correct
+                                    submitting[item.id] = true
+                                    assessmentSaveErrors.remove(item.id)
+                                    scope.launch {
+                                        try {
+                                            val updatedStats = withContext(Dispatchers.IO) {
+                                                assessmentStore.recordAnswer(item.id, correct)
+                                            }
+                                            assessmentStats[item.id] = updatedStats
+                                            if (correct && !done) {
+                                                val updatedCompleted = completed.toSet() + item.id
+                                                withContext(Dispatchers.IO) {
+                                                    prefs.edit().putStringSet("completed_lessons", updatedCompleted).apply()
+                                                }
+                                                completed.add(item.id)
+                                            }
+                                            submitted[item.id] = true
+                                        } catch (error: Exception) {
+                                            assessmentSaveErrors[item.id] = error.message ?: "Could not save this assessment. Try again."
+                                        } finally {
+                                            submitting[item.id] = false
+                                        }
                                     }
                                 }
                             },
-                            enabled = answer != null && !wasSubmitted,
-                            modifier = Modifier.fillMaxWidth()
+                            enabled = answer != null && !wasSubmitted && submitting[item.id] != true,
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                         ) {
-                            Text(if (done) "CHECK KNOWLEDGE AGAIN" else "SUBMIT ANSWER")
+                            Text(if (submitting[item.id] == true) "SAVING…" else if (done) "CHECK KNOWLEDGE AGAIN" else "SUBMIT ANSWER")
                         }
+                        assessmentSaveErrors[item.id]?.let { Text(it, color = Color(0xFFFFC078), fontSize = 11.sp) }
                     }
                 }
             }
         }
-        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF101A29))) {
+        item { Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF151B26))) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("5 GOLDEN RULES", color = Color(0xFF65E6A5), fontSize = 11.sp)
+                Text("5 GOLDEN RULES", color = Color(0xFFD8B56D), fontSize = 11.sp)
                 listOf(
                     "Know your operating system and active shell.",
                     "Check spelling, paths and quoting before Enter.",
                     "Never run unknown commands or scripts blindly.",
                     "Use normal permissions; elevate only when justified.",
                     "Back up data, inspect processes and clean only known caches."
-                ).forEachIndexed { index, rule -> Text("${index + 1}. $rule", color = Color(0xFFD5DFEA), style = MaterialTheme.typography.bodySmall) }
+                ).forEachIndexed { index, rule -> Text("${index + 1}. $rule", color = Color(0xFFE1E5EC), style = MaterialTheme.typography.bodySmall) }
             }
         }
         Text("The examples are educational. The app's Android /system/bin/sh is not PowerShell, CMD, Zsh or Bash; command availability and permissions vary by device.",
-            color = Color(0xFF91A3B8), fontSize = 11.sp)
+            color = Color(0xFFA5ADBA), fontSize = 11.sp)
+        } }
     }
 }
