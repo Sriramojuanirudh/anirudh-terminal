@@ -62,23 +62,30 @@ fun InterfacePackStudioScreen(modifier: Modifier = Modifier) {
             scope.launch {
                 busy = true
                 status = "Validating and importing package…"
-                val result = withContext(Dispatchers.IO) {
-                    val input = context.contentResolver.openInputStream(uri)
-                        ?: throw IllegalStateException("Android could not open the selected ZIP.")
-                    input.use {
-                        InterfacePackImporter.import(
-                            input = it,
-                            packsRoot = packsRoot,
-                            currentAppVersionCode = BuildConfig.VERSION_CODE,
-                            decodeManifest = InterfacePackManifestJson::decode
-                        )
+                val outcome = runCatching {
+                    withContext(Dispatchers.IO) {
+                        val input = context.contentResolver.openInputStream(uri)
+                            ?: throw IllegalStateException("Android could not open the selected ZIP.")
+                        input.use {
+                            InterfacePackImporter.import(
+                                input = it,
+                                packsRoot = packsRoot,
+                                currentAppVersionCode = BuildConfig.VERSION_CODE,
+                                decodeManifest = InterfacePackManifestJson::decode
+                            )
+                        }
                     }
                 }
-                status = when (result) {
-                    is InterfacePackImportResult.Success ->
-                        "Installed ${result.pack.displayName} ${result.pack.version}. Activate it when ready."
-                    is InterfacePackImportResult.Failure -> "Import rejected: ${result.reason}"
-                }
+                status = outcome.fold(
+                    onSuccess = { result ->
+                        when (result) {
+                            is InterfacePackImportResult.Success ->
+                                "Installed ${result.pack.displayName} ${result.pack.version}. Activate it when ready."
+                            is InterfacePackImportResult.Failure -> "Import rejected: ${result.reason}"
+                        }
+                    },
+                    onFailure = { "Import failed: ${it.message?.take(140) ?: "unexpected error"}" }
+                )
                 busy = false
                 refreshKey++
             }
