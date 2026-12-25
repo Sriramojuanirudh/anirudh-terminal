@@ -58,6 +58,30 @@ class InterfacePackValidatorTest {
         assertTrue(result.errors.any { it.contains("newer") })
     }
 
+    @Test fun rejectsTraversalInDirectoryEntriesToo() {
+        val result = InterfacePackValidator.validate(
+            manifest, validEntries + InterfacePackEntry("../escape/", 0, isDirectory = true), 2
+        )
+        assertFalse(result.valid)
+        assertTrue(result.errors.any { it.contains("Unsafe archive path") })
+    }
+
+    @Test fun rejectsPackagesOverAggregateSizeLimit() {
+        val result = InterfacePackValidator.validate(
+            manifest,
+            listOf(
+                InterfacePackEntry("manifest.json", 1),
+                InterfacePackEntry("scene/main.glb", 149L * 1024L * 1024L),
+                InterfacePackEntry("textures/a.ktx2", 149L * 1024L * 1024L),
+                InterfacePackEntry("textures/b.ktx2", 149L * 1024L * 1024L),
+                InterfacePackEntry("textures/c.ktx2", 60L * 1024L * 1024L)
+            ),
+            2
+        )
+        assertFalse(result.valid)
+        assertTrue(result.errors.any { it.contains("500 MiB") })
+    }
+
     @Test fun rejectsMissingManifestAndInvalidScene() {
         val result = InterfacePackValidator.validate(
             manifest.copy(sceneFile = "../main.gltf"),
