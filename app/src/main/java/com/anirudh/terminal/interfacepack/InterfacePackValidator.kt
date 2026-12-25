@@ -50,23 +50,23 @@ object InterfacePackValidator {
             if (normalized.isBlank() || normalized.startsWith('/') || normalized.startsWith("//") ||
                 segments.any { it.isBlank() || it == "." || it == ".." } ||
                 normalized.contains(':') || normalized.any(Char::isISOControl)) {
-                errors += "Unsafe archive path: \${entry.path}"
+                errors += "Unsafe archive path: ${entry.path}"
             }
-            if (normalized.length > 180) errors += "Archive path is too long: \${entry.path}"
-            if (!seen.add(normalized.lowercase(Locale.ROOT))) errors += "Duplicate archive path: \${entry.path}"
+            if (normalized.length > 180) errors += "Archive path is too long: ${entry.path}"
+            if (!seen.add(normalized.lowercase(Locale.ROOT))) errors += "Duplicate archive path: ${entry.path}"
 
             if (entry.isDirectory) {
-                if (entry.uncompressedBytes != 0L) errors += "Directory entry contains unexpected data: \${entry.path}"
+                if (entry.uncompressedBytes != 0L) errors += "Directory entry contains unexpected data: ${entry.path}"
             } else {
                 if (entry.uncompressedBytes < 0 || entry.uncompressedBytes > MAX_FILE_BYTES) {
-                    errors += "Asset exceeds the per-file size limit: \${entry.path}"
+                    errors += "Asset exceeds the per-file size limit: ${entry.path}"
                 } else if (entry.uncompressedBytes > MAX_TOTAL_BYTES - total) {
                     total = MAX_TOTAL_BYTES + 1
                 } else {
                     total += entry.uncompressedBytes
                 }
                 val extension = normalized.substringAfterLast('.', "").lowercase(Locale.ROOT)
-                if (extension !in allowedExtensions) errors += "Unsupported asset type: \${entry.path}"
+                if (extension !in allowedExtensions) errors += "Unsupported asset type: ${entry.path}"
             }
         }
         if (total > MAX_TOTAL_BYTES) errors += "Package exceeds the 500 MiB uncompressed size limit."
