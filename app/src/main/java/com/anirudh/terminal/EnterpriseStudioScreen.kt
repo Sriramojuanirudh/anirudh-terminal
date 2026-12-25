@@ -38,6 +38,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.anirudh.terminal.enterprise.EnterpriseCapability
 import com.anirudh.terminal.enterprise.EnterpriseIndustry
+import com.anirudh.terminal.enterprise.EnterpriseModuleCatalog
+import com.anirudh.terminal.enterprise.EnterpriseModuleConfigurationStore
+import com.anirudh.terminal.enterprise.EnterpriseModuleDefinition
+import com.anirudh.terminal.enterprise.EnterpriseModuleId
 import com.anirudh.terminal.enterprise.EnterpriseWorkspace
 import com.anirudh.terminal.enterprise.EnterpriseWorkspaceDraft
 import com.anirudh.terminal.enterprise.EnterpriseWorkspaceStore
@@ -56,6 +60,7 @@ private val StudioPanel = Color(0xFF151B26)
 fun EnterpriseStudioScreen(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val store = remember(context) { EnterpriseWorkspaceStore(context) }
+    val moduleStore = remember(context) { EnterpriseModuleConfigurationStore(context) }
     val scope = rememberCoroutineScope()
     var workspaces by remember { mutableStateOf(emptyList<EnterpriseWorkspace>()) }
     var selectedIndustry by remember { mutableStateOf(EnterpriseIndustry.RETAIL) }
@@ -66,6 +71,7 @@ fun EnterpriseStudioScreen(modifier: Modifier = Modifier) {
     var storageError by remember { mutableStateOf<String?>(null) }
     var searchQuery by remember { mutableStateOf("") }
     var editingWorkspaceId by remember { mutableStateOf<String?>(null) }
+    var configuringWorkspaceId by remember { mutableStateOf<String?>(null) }
     var pendingDelete by remember { mutableStateOf<EnterpriseWorkspace?>(null) }
     var isLoading by remember { mutableStateOf(true) }
     var isSaving by remember { mutableStateOf(false) }
@@ -258,8 +264,19 @@ fun EnterpriseStudioScreen(modifier: Modifier = Modifier) {
                 Text("No workspace matches that search.", color = StudioMuted,
                     style = MaterialTheme.typography.bodySmall)
             }
+            configuringWorkspaceId?.let { selectedId ->
+                workspaces.firstOrNull { it.id == selectedId }?.let { selectedWorkspace ->
+                    ModuleConfigurator(
+                        workspace = selectedWorkspace,
+                        store = moduleStore,
+                        onClose = { configuringWorkspaceId = null }
+                    )
+                }
+            }
             visibleWorkspaces.forEach { workspace ->
-                WorkspaceCard(workspace = workspace, onEdit = {
+                WorkspaceCard(workspace = workspace, onConfigureModules = {
+                    configuringWorkspaceId = workspace.id
+                }, onEdit = {
                     editingWorkspaceId = workspace.id
                     companyName = workspace.name
                     selectedIndustry = workspace.industry
@@ -331,6 +348,7 @@ fun EnterpriseStudioScreen(modifier: Modifier = Modifier) {
 @Composable
 private fun WorkspaceCard(
     workspace: EnterpriseWorkspace,
+    onConfigureModules: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
@@ -352,11 +370,154 @@ private fun WorkspaceCard(
                 .format(Date(workspace.createdAtEpochMillis))
             Text("LOCAL DEMO • CREATED $created", color = StudioGold, fontSize = 9.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(onClick = onConfigureModules) { Text("CONFIGURE MODULES", color = StudioGold, fontSize = 10.sp) }
                 TextButton(onClick = onEdit) { Text("EDIT", color = StudioGold, fontSize = 10.sp) }
                 TextButton(onClick = onDelete) {
                     Text("DELETE", color = Color(0xFFFFB4AB), fontSize = 10.sp)
                 }
             }
+        }
+    }
+}
+
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ModuleConfigurator(
+    workspace: EnterpriseWorkspace,
+    store: EnterpriseModuleConfigurationStore,
+    onClose: () -> Unit
+) {
+    val definitions = EnterpriseModuleCatalog.forWorkspace(workspace)
+    var enabledModules by remember(workspace.id) { mutableStateOf(emptySet<EnterpriseModuleId>()) }
+    var isLoading by remember(workspace.id) { mutableStateOf(true) }
+    var isSaving by remember(workspace.id) { mutableStateOf(false) }
+    var error by remember(workspace.id) { mutableStateOf<String?>(null) }
+    var feedback by remember(workspace.id) { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+
+    LaunchedEffect(workspace.id, store) {
+        isLoading = true
+        error = null
+        try {
+            enabledModules = store.load(workspace)
+        } catch (failure: Exception) {
+            error = failure.message ?: "Could not load module configuration."
+        } finally {
+            isLoading = false
+        }
+    }
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        colors = CardDefaults.cardColors(containerColor = StudioPanel),
+        border = BorderStroke(1.dp, StudioGold)
+    ) {
+        Column(
+            Modifier.fillMaxWidth().padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(9.dp)
+        ) {
+            Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("BUSINESS MODULE CONFIGURATOR", color = StudioGold,
+                        fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
+                    Text(workspace.name, color = Color.White, fontWeight = FontWeight.SemiBold)
+                }
+                TextButton(onClick = onClose) { Text("CLOSE", color = StudioMuted) }
+            }
+            Text(
+                "Enable only the business modules this workspace needs. These are reviewed app modules, not downloaded code.",
+                color = StudioMuted, style = MaterialTheme.typography.bodySmall
+            )
+            if (isLoading) {
+                CircularProgressIndicator(color = StudioGold)
+            } else if (error != null) {
+                Text(error ?: "Module configuration error.", color = Color(0xFFFFB4AB),
+                    style = MaterialTheme.typography.bodySmall)
+            } else if (definitions.isEmpty()) {
+                Text("Select business requirements when editing this workspace to make modules available.",
+                    color = StudioMuted, style = MaterialTheme.typography.bodySmall)
+            } else {
+                Text("${enabledModules.size} OF ${definitions.size} MODULES ENABLED",
+                    color = StudioGold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                definitions.forEach { definition ->
+                    ModuleDefinitionRow(
+                        definition = definition,
+                        enabled = definition.id in enabledModules,
+                        onToggle = {
+                            enabledModules = if (definition.id in enabledModules) {
+                                enabledModules - definition.id
+                            } else {
+                                enabledModules + definition.id
+                            }
+                            feedback = null
+                        }
+                    )
+                }
+                Button(
+                    onClick = {
+                        scope.launch {
+                            isSaving = true
+                            error = null
+                            feedback = null
+                            try {
+                                enabledModules = store.save(workspace, enabledModules)
+                                feedback = "Module configuration saved on this device."
+                            } catch (failure: Exception) {
+                                error = failure.message ?: "Could not save module configuration."
+                            } finally {
+                                isSaving = false
+                            }
+                        }
+                    },
+                    enabled = !isSaving,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = StudioGold, contentColor = Color(0xFF17130B)
+                    )
+                ) {
+                    if (isSaving) {
+                        CircularProgressIndicator(color = Color(0xFF17130B), strokeWidth = 2.dp)
+                        Text("SAVING...")
+                    } else {
+                        Text("SAVE MODULE CONFIGURATION", fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+            feedback?.let { Text(it, color = StudioGold, style = MaterialTheme.typography.bodySmall) }
+            Text(
+                "Demo configuration only. Enabling a module does not yet create live records, execute workflows or connect employees.",
+                color = StudioMuted, style = MaterialTheme.typography.bodySmall
+            )
+        }
+    }
+}
+
+@Composable
+private fun ModuleDefinitionRow(
+    definition: EnterpriseModuleDefinition,
+    enabled: Boolean,
+    onToggle: () -> Unit
+) {
+    Surface(
+        color = Color(0xFF202938),
+        shape = RoundedCornerShape(10.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(definition.title, color = Color.White, fontWeight = FontWeight.SemiBold)
+                Text(definition.summary, color = StudioMuted, style = MaterialTheme.typography.bodySmall)
+            }
+            FilterChip(
+                selected = enabled,
+                onClick = onToggle,
+                label = { Text(if (enabled) "ON" else "OFF", fontSize = 10.sp) }
+            )
         }
     }
 }
