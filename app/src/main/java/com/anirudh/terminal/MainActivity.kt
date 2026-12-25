@@ -37,6 +37,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import java.util.concurrent.TimeUnit
 import com.termux.view.TerminalView
+import com.anirudh.terminal.interfacepack.InterfacePackStudioScreen
 
 private val Background = Color(0xFF090B10)
 private val Panel = Color(0xFF151B26)
@@ -146,6 +147,7 @@ private fun TerminalHome(profile: LocalUserProfile, model: TermuxTerminalViewMod
     var projectsVisited by remember { mutableStateOf(false) }
     var networkLabVisited by remember { mutableStateOf(false) }
     var enterpriseStudioVisited by remember { mutableStateOf(false) }
+    var interfaceStudioVisited by remember { mutableStateOf(false) }
     var agentVisible by rememberSaveable { mutableStateOf(false) }
     var autopilotVisible by rememberSaveable { mutableStateOf(false) }
     var commandGuideVisible by rememberSaveable { mutableStateOf(false) }
@@ -165,6 +167,7 @@ private fun TerminalHome(profile: LocalUserProfile, model: TermuxTerminalViewMod
         if (selectedTab == 2) projectsVisited = true
         if (selectedTab == 3) networkLabVisited = true
         if (selectedTab == 4) enterpriseStudioVisited = true
+        if (selectedTab == 5) interfaceStudioVisited = true
         model.setTerminalVisible(selectedTab == 0)
     }
     LaunchedEffect(Unit) {
@@ -234,7 +237,9 @@ private fun TerminalHome(profile: LocalUserProfile, model: TermuxTerminalViewMod
                 NavigationBarItem(selected = selectedTab == 3, onClick = { networkLabVisited = true; model.setTerminalVisible(false); selectedTab = 3 },
                     icon = { Text("⌁", fontSize = 18.sp) }, label = { Text("Lab") })
                 NavigationBarItem(selected = selectedTab == 4, onClick = { enterpriseStudioVisited = true; model.setTerminalVisible(false); selectedTab = 4 },
-                    icon = { Text("▦", fontSize = 18.sp) }, label = { Text("Studio") })
+                    icon = { Text("▦", fontSize = 18.sp) }, label = { Text("Enterprise") })
+                NavigationBarItem(selected = selectedTab == 5, onClick = { interfaceStudioVisited = true; model.setTerminalVisible(false); selectedTab = 5 },
+                    icon = { Text("◈", fontSize = 18.sp) }, label = { Text("Design") })
             }
         }
     ) { innerPadding ->
@@ -261,7 +266,8 @@ private fun TerminalHome(profile: LocalUserProfile, model: TermuxTerminalViewMod
                                 1 -> "LEARN BY DOING • 60 MODULES"
                                 2 -> "CREATE • BROWSE • EDIT"
                                 3 -> "OFFLINE SIMULATION • ONLINE CONNECTIVITY"
-                                else -> "COMPANY WORKSPACES • CONFIGURABLE BUSINESS SOFTWARE"
+                                4 -> "COMPANY WORKSPACES • CONFIGURABLE BUSINESS SOFTWARE"
+                                else -> "IMPORT • SWITCH • MANAGE 3D INTERFACE PACKAGES"
                             },
                             color = Green, fontSize = 9.sp, letterSpacing = 1.sp
                         )
@@ -318,6 +324,11 @@ private fun TerminalHome(profile: LocalUserProfile, model: TermuxTerminalViewMod
                 if (enterpriseStudioVisited) {
                     Box(Modifier.then(if (selectedTab == 4) Modifier.fillMaxSize() else Modifier.size(0.dp))) {
                         EnterpriseStudioScreen(modifier = Modifier.fillMaxSize())
+                    }
+                }
+                if (interfaceStudioVisited) {
+                    Box(Modifier.then(if (selectedTab == 5) Modifier.fillMaxSize() else Modifier.size(0.dp))) {
+                        InterfacePackStudioScreen(modifier = Modifier.fillMaxSize())
                     }
                 }
             }
