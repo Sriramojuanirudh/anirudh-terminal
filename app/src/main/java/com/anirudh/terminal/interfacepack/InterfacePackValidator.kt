@@ -8,7 +8,8 @@ data class InterfacePackManifest(
     val version: String,
     val minimumAppVersionCode: Int,
     val sceneFile: String,
-    val displayName: String
+    val displayName: String,
+    val assetSha256: Map<String, String> = emptyMap()
 )
 data class InterfacePackValidation(
     val valid: Boolean,
