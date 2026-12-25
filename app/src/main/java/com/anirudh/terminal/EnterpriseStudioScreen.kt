@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.sp
 import com.anirudh.terminal.enterprise.EnterpriseCapability
 import com.anirudh.terminal.enterprise.EnterpriseRecordsPanel
 import com.anirudh.terminal.enterprise.EnterpriseWorkflowPanel
+import com.anirudh.terminal.enterprise.EnterpriseEngineHubPanel
 import com.anirudh.terminal.enterprise.EnterpriseIndustry
 import com.anirudh.terminal.enterprise.EnterpriseModuleCatalog
 import com.anirudh.terminal.enterprise.EnterpriseModuleConfigurationStore
@@ -76,6 +77,7 @@ fun EnterpriseStudioScreen(modifier: Modifier = Modifier) {
     var configuringWorkspaceId by remember { mutableStateOf<String?>(null) }
     var recordsWorkspaceId by remember { mutableStateOf<String?>(null) }
     var workflowsWorkspaceId by remember { mutableStateOf<String?>(null) }
+    var engineHubWorkspaceId by remember { mutableStateOf<String?>(null) }
     var pendingDelete by remember { mutableStateOf<EnterpriseWorkspace?>(null) }
     var isLoading by remember { mutableStateOf(true) }
     var isSaving by remember { mutableStateOf(false) }
@@ -278,6 +280,11 @@ fun EnterpriseStudioScreen(modifier: Modifier = Modifier) {
                     EnterpriseWorkflowPanel(workspace = selectedWorkspace, moduleStore = moduleStore)
                 }
             }
+            engineHubWorkspaceId?.let { selectedId ->
+                workspaces.firstOrNull { it.id == selectedId }?.let { selectedWorkspace ->
+                    EnterpriseEngineHubPanel(workspace = selectedWorkspace)
+                }
+            }
             configuringWorkspaceId?.let { selectedId ->
                 workspaces.firstOrNull { it.id == selectedId }?.let { selectedWorkspace ->
                     ModuleConfigurator(
@@ -294,6 +301,8 @@ fun EnterpriseStudioScreen(modifier: Modifier = Modifier) {
                     recordsWorkspaceId = workspace.id
                 }, onOpenWorkflows = {
                     workflowsWorkspaceId = workspace.id
+                }, onOpenEngineHub = {
+                    engineHubWorkspaceId = workspace.id
                 }, onEdit = {
                     editingWorkspaceId = workspace.id
                     companyName = workspace.name
@@ -369,6 +378,7 @@ private fun WorkspaceCard(
     onConfigureModules: () -> Unit,
     onOpenRecords: () -> Unit,
     onOpenWorkflows: () -> Unit,
+    onOpenEngineHub: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
@@ -393,6 +403,7 @@ private fun WorkspaceCard(
                 TextButton(onClick = onConfigureModules) { Text("CONFIGURE MODULES", color = StudioGold, fontSize = 10.sp) }
                 TextButton(onClick = onOpenRecords) { Text("OPEN RECORDS", color = StudioGold, fontSize = 10.sp) }
                 TextButton(onClick = onOpenWorkflows) { Text("WORKFLOWS", color = StudioGold, fontSize = 10.sp) }
+                TextButton(onClick = onOpenEngineHub) { Text("ENGINE HUB", color = StudioGold, fontSize = 10.sp) }
                 TextButton(onClick = onEdit) { Text("EDIT", color = StudioGold, fontSize = 10.sp) }
                 TextButton(onClick = onDelete) {
                     Text("DELETE", color = Color(0xFFFFB4AB), fontSize = 10.sp)
