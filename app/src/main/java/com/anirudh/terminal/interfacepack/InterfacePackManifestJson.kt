@@ -27,14 +27,14 @@ object InterfacePackManifestJson {
                 val name = it.nextName()
                 require(seen.add(name)) { "Duplicate manifest field: $name" }
                 when (name) {
-                    "packId" -> packId = it.nextString()
-                    "version" -> version = it.nextString()
+                    "packId" -> packId = readString(it, name)
+                    "version" -> version = readString(it, name)
                     "minimumAppVersionCode" -> {
                         require(it.peek() == JsonToken.NUMBER) { "minimumAppVersionCode must be an integer." }
                         minimumVersion = it.nextInt()
                     }
-                    "displayName" -> displayName = it.nextString()
-                    "sceneFile" -> sceneFile = it.nextString()
+                    "displayName" -> displayName = readString(it, name)
+                    "sceneFile" -> sceneFile = readString(it, name)
                     "assetSha256" -> {
                         require(it.peek() == JsonToken.BEGIN_OBJECT) { "assetSha256 must be an object." }
                         val values = linkedMapOf<String, String>()
@@ -42,7 +42,7 @@ object InterfacePackManifestJson {
                         while (it.hasNext()) {
                             val assetPath = it.nextName()
                             require(!values.containsKey(assetPath)) { "Duplicate asset checksum: $assetPath" }
-                            values[assetPath] = it.nextString()
+                            values[assetPath] = readString(it, assetPath)
                         }
                         it.endObject()
                         hashes = values
@@ -61,5 +61,10 @@ object InterfacePackManifestJson {
                 assetSha256 = requireNotNull(hashes) { "assetSha256 is required." }
             )
         }
+    }
+
+    private fun readString(reader: JsonReader, field: String): String {
+        require(reader.peek() == JsonToken.STRING) { "$field must be a string." }
+        return reader.nextString()
     }
 }
