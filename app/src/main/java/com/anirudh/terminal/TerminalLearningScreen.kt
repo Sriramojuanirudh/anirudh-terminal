@@ -167,11 +167,15 @@ internal fun TerminalLearningScreen(profileId: String, onEnableNotifications: ()
     var stageProgress by remember(profileId) {
         mutableStateOf(badgeStore.progress(completed.toSet()))
     }
+    var courseCompletion by remember(profileId) {
+        mutableStateOf(badgeStore.courseProgress(completed.toSet()))
+    }
     LaunchedEffect(profileId, completed.toList()) {
         badgeStore.sync(completed.toSet()).forEach {
             TerminalNotifications.showBadge(context, it)
         }
         stageProgress = badgeStore.progress(completed.toSet())
+        courseCompletion = badgeStore.courseProgress(completed.toSet())
     }
     val assessmentStats = remember(profileId) {
         mutableStateMapOf<String, LessonAssessmentStats>().apply {
@@ -238,27 +242,12 @@ internal fun TerminalLearningScreen(profileId: String, onEnableNotifications: ()
                     color = Color(0xFFFFC857), trackColor = Color(0xFF26364A))
                 Text("$xpIntoLevel / 150 XP to next level • +50 XP per completed module",
                     color = Color(0xFFB6C4D5), fontSize = 11.sp)
-                Text("12 STAGE ACHIEVEMENTS", color = Color(0xFFFFC857), fontSize = 10.sp, letterSpacing = 1.sp)
-                Text("Pass all five module assessments in a stage to earn its permanent badge.", color = Color(0xFFB6C4D5), fontSize = 11.sp)
+                Text("12 STAGE MEDALS + 1 FINAL COURSE MEDAL", color = Color(0xFFFFC857), fontSize = 10.sp, letterSpacing = 1.sp)
+                Text("Pass all five checks in each stage to earn its medal. Pass all 60 modules to earn the final Terminal Master medal.", color = Color(0xFFB6C4D5), fontSize = 11.sp)
                 OutlinedButton(onClick = onEnableNotifications, modifier = Modifier.fillMaxWidth()) {
                     Text("ENABLE ACHIEVEMENT & WEEKLY TEST ALERTS", color = Color(0xFF65E6A5))
                 }
-                stageProgress.forEach { stage ->
-                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text((if (stage.isEarned) "★ " else "○ ") + stage.badge.title,
-                                color = if (stage.isEarned) Color(0xFFFFD779) else Color(0xFFD5DFEA), fontSize = 11.sp)
-                            Text(if (stage.isEarned) "EARNED" else "${stage.completedModules}/${stage.totalModules}",
-                                color = if (stage.isEarned) Color(0xFF65E6A5) else Color(0xFF91A3B8), fontSize = 10.sp)
-                        }
-                        LinearProgressIndicator(
-                            progress = { stage.completedModules.toFloat() / stage.totalModules.toFloat() },
-                            modifier = Modifier.fillMaxWidth().height(4.dp),
-                            color = if (stage.isEarned) Color(0xFFFFC857) else Color(0xFF65E6A5),
-                            trackColor = Color(0xFF26364A)
-                        )
-                    }
-                }
+                AchievementGallery(profileId = profileId, stages = stageProgress, courseCompletion = courseCompletion)
             }
         }
         Text("TERMINAL LEARNING PATH", color = Color(0xFF65E6A5), fontSize = 11.sp, letterSpacing = 1.5.sp)
