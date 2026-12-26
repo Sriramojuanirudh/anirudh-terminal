@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
@@ -143,11 +144,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun TerminalHome(profile: LocalUserProfile, model: TermuxTerminalViewModel = viewModel()) {
     var selectedTab by rememberSaveable { mutableStateOf(0) }
-    var learningVisited by remember { mutableStateOf(false) }
-    var projectsVisited by remember { mutableStateOf(false) }
-    var networkLabVisited by remember { mutableStateOf(false) }
-    var enterpriseStudioVisited by remember { mutableStateOf(false) }
-    var interfaceStudioVisited by remember { mutableStateOf(false) }
+    val tabStateHolder = rememberSaveableStateHolder()
     var agentVisible by rememberSaveable { mutableStateOf(false) }
     var autopilotVisible by rememberSaveable { mutableStateOf(false) }
     var commandGuideVisible by rememberSaveable { mutableStateOf(false) }
@@ -163,11 +160,6 @@ private fun TerminalHome(profile: LocalUserProfile, model: TermuxTerminalViewMod
     }
     val notificationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     LaunchedEffect(selectedTab) {
-        if (selectedTab == 1) learningVisited = true
-        if (selectedTab == 2) projectsVisited = true
-        if (selectedTab == 3) networkLabVisited = true
-        if (selectedTab == 4) enterpriseStudioVisited = true
-        if (selectedTab == 5) interfaceStudioVisited = true
         model.setTerminalVisible(selectedTab == 0)
     }
     LaunchedEffect(Unit) {
@@ -230,15 +222,15 @@ private fun TerminalHome(profile: LocalUserProfile, model: TermuxTerminalViewMod
             NavigationBar(containerColor = Panel, tonalElevation = 8.dp) {
                 NavigationBarItem(selected = selectedTab == 0, onClick = { model.setTerminalVisible(true); selectedTab = 0 },
                     icon = { Text("⌘", fontSize = 18.sp) }, label = { Text("Terminal") })
-                NavigationBarItem(selected = selectedTab == 1, onClick = { learningVisited = true; model.setTerminalVisible(false); selectedTab = 1 },
+                NavigationBarItem(selected = selectedTab == 1, onClick = { model.setTerminalVisible(false); selectedTab = 1 },
                     icon = { Text("▤", fontSize = 18.sp) }, label = { Text("Learn") })
-                NavigationBarItem(selected = selectedTab == 2, onClick = { projectsVisited = true; model.setTerminalVisible(false); selectedTab = 2 },
+                NavigationBarItem(selected = selectedTab == 2, onClick = { model.setTerminalVisible(false); selectedTab = 2 },
                     icon = { Text("▣", fontSize = 18.sp) }, label = { Text("Projects") })
-                NavigationBarItem(selected = selectedTab == 3, onClick = { networkLabVisited = true; model.setTerminalVisible(false); selectedTab = 3 },
+                NavigationBarItem(selected = selectedTab == 3, onClick = { model.setTerminalVisible(false); selectedTab = 3 },
                     icon = { Text("⌁", fontSize = 18.sp) }, label = { Text("Lab") })
-                NavigationBarItem(selected = selectedTab == 4, onClick = { enterpriseStudioVisited = true; model.setTerminalVisible(false); selectedTab = 4 },
+                NavigationBarItem(selected = selectedTab == 4, onClick = { model.setTerminalVisible(false); selectedTab = 4 },
                     icon = { Text("▦", fontSize = 18.sp) }, label = { Text("Enterprise") })
-                NavigationBarItem(selected = selectedTab == 5, onClick = { interfaceStudioVisited = true; model.setTerminalVisible(false); selectedTab = 5 },
+                NavigationBarItem(selected = selectedTab == 5, onClick = { model.setTerminalVisible(false); selectedTab = 5 },
                     icon = { Text("◈", fontSize = 18.sp) }, label = { Text("Design") })
             }
         }
@@ -297,38 +289,20 @@ private fun TerminalHome(profile: LocalUserProfile, model: TermuxTerminalViewMod
                 )
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
-                Box(Modifier.then(if (selectedTab == 0) Modifier.fillMaxSize() else Modifier.size(0.dp))) {
-                    Column(Modifier.fillMaxSize()) {
-                        TerminalPanel(model, Modifier.weight(1f))
-                    }
-                }
-                if (learningVisited) {
-                    Box(Modifier.then(if (selectedTab == 1) Modifier.fillMaxSize() else Modifier.size(0.dp))) {
-                        TerminalLearningScreen(
+                tabStateHolder.SaveableStateProvider(selectedTab) {
+                    when (selectedTab) {
+                        0 -> Column(Modifier.fillMaxSize()) {
+                            TerminalPanel(model, Modifier.weight(1f))
+                        }
+                        1 -> TerminalLearningScreen(
                             profile.id,
                             modifier = Modifier.fillMaxSize(),
                             onEnableNotifications = enableNotifications
                         )
-                    }
-                }
-                if (projectsVisited) {
-                    Box(Modifier.then(if (selectedTab == 2) Modifier.fillMaxSize() else Modifier.size(0.dp))) {
-                        ProjectWorkspaceScreen()
-                    }
-                }
-                if (networkLabVisited) {
-                    Box(Modifier.then(if (selectedTab == 3) Modifier.fillMaxSize() else Modifier.size(0.dp))) {
-                        NetworkLabScreen()
-                    }
-                }
-                if (enterpriseStudioVisited) {
-                    Box(Modifier.then(if (selectedTab == 4) Modifier.fillMaxSize() else Modifier.size(0.dp))) {
-                        EnterpriseStudioScreen(modifier = Modifier.fillMaxSize())
-                    }
-                }
-                if (interfaceStudioVisited) {
-                    Box(Modifier.then(if (selectedTab == 5) Modifier.fillMaxSize() else Modifier.size(0.dp))) {
-                        InterfacePackStudioScreen(modifier = Modifier.fillMaxSize())
+                        2 -> ProjectWorkspaceScreen()
+                        3 -> NetworkLabScreen()
+                        4 -> EnterpriseStudioScreen(modifier = Modifier.fillMaxSize())
+                        5 -> InterfacePackStudioScreen(modifier = Modifier.fillMaxSize())
                     }
                 }
             }
