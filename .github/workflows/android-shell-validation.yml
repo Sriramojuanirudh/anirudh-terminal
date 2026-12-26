@@ -45,14 +45,4 @@ jobs:
           profile: pixel_2
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics
           emulator-boot-timeout: 900
-          script: |
-            for attempt in $(seq 1 30); do
-              if adb shell cmd package list packages >/dev/null 2>&1; then
-                echo "Android package manager is responding."
-                break
-              fi
-              echo "Waiting for Android package manager (attempt ${attempt}/30)..."
-              sleep 5
-            done
-            adb shell cmd package list packages >/dev/null
-            gradle connectedDebugAndroidTest
+          script: adb wait-for-device && adb shell cmd package list packages >/dev/null && gradle connectedDebugAndroidTest
