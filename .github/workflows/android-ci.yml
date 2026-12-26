@@ -41,8 +41,11 @@ jobs:
           gradle :app:dependencies --configuration debugRuntimeClasspath > build/privacy-dependencies.txt
       - name: Enforce privacy baseline
         run: python3 tools/check_privacy.py
-      - name: Run unit tests and build APK and release bundle
-        run: gradle testDebugUnitTest assembleDebug bundleRelease
+      - name: Run unit tests and build debug APK
+        run: gradle testDebugUnitTest assembleDebug
+      - name: Build unsigned release bundle on integration and main pushes
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/integration/unified-testing')
+        run: gradle bundleRelease
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
@@ -51,6 +54,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
       - name: Upload unsigned release bundle for validation
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/integration/unified-testing')
         uses: actions/upload-artifact@v4
         with:
           name: anirudh-terminal-release-unsigned
