@@ -51,7 +51,9 @@ internal fun NetworkLabScreen() {
     var simulationVisible by rememberSaveable { mutableStateOf(false) }
     val scenario = NetworkScenario.values().firstOrNull { it.name == scenarioName }
         ?: NetworkScenario.STABLE
-    val simulation = if (simulationVisible) NetworkSimulationEngine.simulate(scenario) else null
+    val simulation = remember(scenario, simulationVisible) {
+        if (simulationVisible) NetworkSimulationEngine.simulate(scenario) else null
+    }
     var onlineResult by remember { mutableStateOf<OnlineConnectivityResult?>(null) }
     var checkingOnline by rememberSaveable { mutableStateOf(false) }
 
