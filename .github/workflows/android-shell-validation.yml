@@ -45,4 +45,12 @@ jobs:
           profile: pixel_2
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           emulator-boot-timeout: 900
-          script: adb wait-for-device && adb shell cmd package list packages >/dev/null && adb logcat -c && (gradle connectedDebugAndroidTest; result=$?; adb logcat -d -v threadtime | grep -E 'FATAL EXCEPTION|AndroidRuntime|INSTRUMENTATION|Process .* died|am_crash|CRASH' || true; exit $result)
+          script: bash .github/scripts/android-shell-smoke.sh
+      - name: Upload emulator crash diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-emulator-diagnostics-${{ github.run_id }}
+          path: ${{ runner.temp }}/android-emulator-logcat.txt
+          if-no-files-found: ignore
+          retention-days: 7
