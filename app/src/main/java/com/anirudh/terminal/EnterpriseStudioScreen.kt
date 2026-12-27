@@ -29,6 +29,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -66,13 +67,13 @@ fun EnterpriseStudioScreen(modifier: Modifier = Modifier) {
     val moduleStore = remember(context) { EnterpriseModuleConfigurationStore(context) }
     val scope = rememberCoroutineScope()
     var workspaces by remember { mutableStateOf(emptyList<EnterpriseWorkspace>()) }
-    var selectedIndustry by remember { mutableStateOf(EnterpriseIndustry.RETAIL) }
-    var companyName by remember { mutableStateOf("") }
-    var description by remember { mutableStateOf("") }
-    var requirements by remember { mutableStateOf(setOf(EnterpriseCapability.INVENTORY, EnterpriseCapability.ANALYTICS)) }
+    var selectedIndustry by rememberSaveable { mutableStateOf(EnterpriseIndustry.RETAIL) }
+    var companyName by rememberSaveable { mutableStateOf("") }
+    var description by rememberSaveable { mutableStateOf("") }
+    var requirements by rememberSaveable { mutableStateOf(setOf(EnterpriseCapability.INVENTORY, EnterpriseCapability.ANALYTICS)) }
     var feedback by remember { mutableStateOf<String?>(null) }
     var storageError by remember { mutableStateOf<String?>(null) }
-    var searchQuery by remember { mutableStateOf("") }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
     var editingWorkspaceId by remember { mutableStateOf<String?>(null) }
     var configuringWorkspaceId by remember { mutableStateOf<String?>(null) }
     var recordsWorkspaceId by remember { mutableStateOf<String?>(null) }
@@ -422,11 +423,11 @@ private fun ModuleConfigurator(
     onClose: () -> Unit
 ) {
     val definitions = EnterpriseModuleCatalog.forWorkspace(workspace)
-    var enabledModules by remember(workspace.id) { mutableStateOf(emptySet<EnterpriseModuleId>()) }
+    var enabledModules by rememberSaveable(workspace.id) { mutableStateOf(emptySet<EnterpriseModuleId>()) }
     var isLoading by remember(workspace.id) { mutableStateOf(true) }
     var isSaving by remember(workspace.id) { mutableStateOf(false) }
-    var error by remember(workspace.id) { mutableStateOf<String?>(null) }
-    var feedback by remember(workspace.id) { mutableStateOf<String?>(null) }
+    var error by rememberSaveable(workspace.id) { mutableStateOf<String?>(null) }
+    var feedback by rememberSaveable(workspace.id) { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(workspace.id, store) {
