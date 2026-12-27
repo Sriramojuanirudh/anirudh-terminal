@@ -49,11 +49,11 @@ internal fun NetworkLabScreen() {
     val scope = rememberCoroutineScope()
     var scenarioName by rememberSaveable { mutableStateOf(NetworkScenario.STABLE.name) }
     var simulationVisible by rememberSaveable { mutableStateOf(false) }
+    val scenario = NetworkScenario.values().firstOrNull { it.name == scenarioName }
+        ?: NetworkScenario.STABLE
     val simulation = if (simulationVisible) NetworkSimulationEngine.simulate(scenario) else null
     var onlineResult by remember { mutableStateOf<OnlineConnectivityResult?>(null) }
     var checkingOnline by rememberSaveable { mutableStateOf(false) }
-    val scenario = NetworkScenario.values().firstOrNull { it.name == scenarioName }
-        ?: NetworkScenario.STABLE
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
