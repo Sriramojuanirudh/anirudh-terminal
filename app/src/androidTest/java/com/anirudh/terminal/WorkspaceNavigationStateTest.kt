@@ -9,7 +9,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
@@ -71,7 +70,7 @@ class WorkspaceNavigationStateTest {
             composeRule.onNodeWithTag("workspace-input-$tab").assertTextEquals("draft-$tab")
         }
 
-        restorationTester.emulateSaveRestore()
+        restorationTester.emulateSaveAndRestore()
 
         repeat(6) { tab ->
             composeRule.onNodeWithText("Workspace $tab").performClick()
