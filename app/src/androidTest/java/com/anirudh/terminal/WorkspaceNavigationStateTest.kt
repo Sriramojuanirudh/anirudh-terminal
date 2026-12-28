@@ -64,13 +64,12 @@ class WorkspaceNavigationStateTest {
             composeRule.onNodeWithTag("workspace-input-$tab").performTextInput("draft-$tab")
         }
 
-        // Visit every tab again before simulating saved-state recreation.
         repeat(6) { tab ->
             composeRule.onNodeWithText("Workspace $tab").performClick()
             composeRule.onNodeWithTag("workspace-input-$tab").assertTextEquals("draft-$tab")
         }
 
-        restorationTester.emulateSaveAndRestore()
+        restorationTester.emulateSavedInstanceStateRestore()
 
         repeat(6) { tab ->
             composeRule.onNodeWithText("Workspace $tab").performClick()
