@@ -1,7 +1,6 @@
 package com.anirudh.terminal
 
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedTextField
@@ -39,9 +38,12 @@ class WorkspaceNavigationStateTest {
             var selectedTab by rememberSaveable { mutableIntStateOf(0) }
 
             Column {
-                Row {
+                Column {
                     repeat(6) { tab ->
-                        Button(onClick = { selectedTab = tab }) {
+                        Button(
+                            onClick = { selectedTab = tab },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
                             Text("Workspace $tab")
                         }
                     }
