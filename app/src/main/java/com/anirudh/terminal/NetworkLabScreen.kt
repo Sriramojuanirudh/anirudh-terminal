@@ -48,11 +48,14 @@ private data class OnlineConnectivityResult(
 internal fun NetworkLabScreen() {
     val scope = rememberCoroutineScope()
     var scenarioName by rememberSaveable { mutableStateOf(NetworkScenario.STABLE.name) }
-    var simulation by remember { mutableStateOf<NetworkSimulationResult?>(null) }
-    var onlineResult by remember { mutableStateOf<OnlineConnectivityResult?>(null) }
-    var checkingOnline by rememberSaveable { mutableStateOf(false) }
+    var simulationVisible by rememberSaveable { mutableStateOf(false) }
     val scenario = NetworkScenario.values().firstOrNull { it.name == scenarioName }
         ?: NetworkScenario.STABLE
+    val simulation = remember(scenario, simulationVisible) {
+        if (simulationVisible) NetworkSimulationEngine.simulate(scenario) else null
+    }
+    var onlineResult by remember { mutableStateOf<OnlineConnectivityResult?>(null) }
+    var checkingOnline by rememberSaveable { mutableStateOf(false) }
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -74,12 +77,12 @@ internal fun NetworkLabScreen() {
                 NetworkScenario.values().forEach { option ->
                     FilterChip(
                         selected = scenario == option,
-                        onClick = { scenarioName = option.name; simulation = null },
+                        onClick = { scenarioName = option.name; simulationVisible = false },
                         label = { Text("${option.label} • ${option.latencyMs} ms") }
                     )
                 }
                 Button(
-                    onClick = { simulation = NetworkSimulationEngine.simulate(scenario) },
+                    onClick = { simulationVisible = true },
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("RUN OFFLINE SIMULATION") }
 

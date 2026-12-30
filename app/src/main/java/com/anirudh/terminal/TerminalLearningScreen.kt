@@ -163,7 +163,7 @@ internal fun TerminalLearningScreen(
     val practicePrefs = remember(profileId) {
         context.getSharedPreferences("terminal_practice_$profileId", android.content.Context.MODE_PRIVATE)
     }
-    var practiceCompletedCount by remember(profileId) {
+    var practiceCompletedCount by rememberSaveable(profileId) {
         mutableIntStateOf(TerminalPracticeCatalog.completedCount(
             practicePrefs.getStringSet("completed", emptySet()) ?: emptySet()
         ))
@@ -181,9 +181,9 @@ internal fun TerminalLearningScreen(
             prefs.edit().putStringSet("completed_lessons", initial.toSet()).apply()
         }
     } }
-    val expanded = remember { mutableStateListOf("01") }
-    val answers = remember { mutableStateMapOf<String, Int>() }
-    val submitted = remember { mutableStateMapOf<String, Boolean>() }
+    var expanded by rememberSaveable { mutableStateOf(listOf("01")) }
+    var answers by rememberSaveable { mutableStateOf(emptyMap<String, Int>()) }
+    var submitted by rememberSaveable { mutableStateOf(emptyMap<String, Boolean>()) }
     val assessmentStore = remember(profileId) { LessonAssessmentStore(context, profileId) }
     val badgeStore = remember(profileId) { AchievementBadgeStore(context, profileId) }
     var stageProgress by remember(profileId) { mutableStateOf(emptyList<LearningStageProgress>()) }
@@ -351,7 +351,7 @@ internal fun TerminalLearningScreen(
                         Text(if (done) "CLEARED ✓  +50 XP" else "MISSION READY", color = if (done) Color(0xFFFFD779) else Color(0xFFC8CFD9), fontSize = 10.sp)
                     }
                     Text(item.title, color = Color.White, style = MaterialTheme.typography.titleMedium)
-                    TextButton(onClick = { if (open) expanded.remove(item.id) else expanded.add(item.id) }) {
+                    TextButton(onClick = { expanded = if (open) expanded - item.id else expanded + item.id }) {
                         Text(if (open) "Hide module ▲" else "Open module ▼", color = Color(0xFFD8B56D))
                     }
                     if (open) {
@@ -367,8 +367,8 @@ internal fun TerminalLearningScreen(
                         item.options.forEachIndexed { index, option ->
                             OutlinedButton(
                                 onClick = {
-                                    answers[item.id] = index
-                                    submitted[item.id] = false
+                                    answers = answers + (item.id to index)
+                                    submitted = submitted + (item.id to false)
                                 },
                                 modifier = Modifier.fillMaxWidth()
                             ) {
@@ -415,7 +415,7 @@ internal fun TerminalLearningScreen(
                                                 }
                                                 completed.add(item.id)
                                             }
-                                            submitted[item.id] = true
+                                            submitted = submitted + (item.id to true)
                                         } catch (error: Exception) {
                                             assessmentSaveErrors[item.id] = error.message ?: "Could not save this assessment. Try again."
                                         } finally {
