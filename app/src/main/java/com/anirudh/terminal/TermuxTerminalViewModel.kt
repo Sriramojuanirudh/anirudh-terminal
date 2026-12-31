@@ -78,7 +78,7 @@ internal class TermuxTerminalViewModel(application: Application) : AndroidViewMo
     private val sessionClient = object : TerminalSessionClient {
         override fun onTextChanged(changedSession: TerminalSession) {
             if (changedSession.getPid() > 0 && connectedNotified.compareAndSet(false, true)) {
-                mainHandler.post { if (!shuttingDown) status = "CONNECTED" }
+                mainHandler.post { if (!shuttingDown && session === changedSession) status = "CONNECTED" }
             }
             scheduleTerminalRefresh()
         }
@@ -198,9 +198,9 @@ internal class TermuxTerminalViewModel(application: Application) : AndroidViewMo
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 val environment = TerminalEnvironment(
-                    homeDirectory = application.filesDir,
+                    homeDirectory = getApplication<Application>().filesDir,
                     workspaceDirectory = workspaceDirectory,
-                    cacheDirectory = application.cacheDir
+                    cacheDirectory = getApplication<Application>().cacheDir
                 ).create()
                 val newSession = TerminalSession(
                     "/system/bin/sh",
