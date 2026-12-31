@@ -2,9 +2,10 @@ package com.anirudh.terminal
 
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotSame
-import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.atomic.AtomicInteger
 
 class TerminalSessionRecoveryGuardTest {
 
@@ -34,11 +35,24 @@ class TerminalSessionRecoveryGuardTest {
     }
 
     @Test
-    fun callbackForCurrentSessionIsAcceptedByIdentity() {
+    fun concurrentStartRequestsAllowExactlyOneWinner() {
         val guard = TerminalSessionRecoveryGuard()
-        val currentSession = Any()
+        val ready = CountDownLatch(16)
+        val start = CountDownLatch(1)
+        val winners = AtomicInteger(0)
+        val threads = List(16) {
+            Thread {
+                ready.countDown()
+                start.await()
+                if (guard.tryBeginStart()) winners.incrementAndGet()
+            }.apply { start() }
+        }
 
-        assertSame(currentSession, currentSession)
-        assertTrue(guard.isCurrentSession(currentSession, currentSession))
+        ready.await()
+        start.countDown()
+        threads.forEach { it.join() }
+
+        assertTrue(winners.get() == 1)
+        guard.finishStart()
     }
 }
