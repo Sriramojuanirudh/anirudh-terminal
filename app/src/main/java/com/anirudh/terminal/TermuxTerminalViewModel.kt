@@ -26,7 +26,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.nio.charset.StandardCharsets
 import java.io.File
-import java.util.concurrent.atomic.AtomicBoolean
 
 private const val MIN_TERMINAL_FONT_SIZE = 8
 private const val MAX_TERMINAL_FONT_SIZE = 32
@@ -60,7 +59,7 @@ internal class TermuxTerminalViewModel(application: Application) : AndroidViewMo
     @Volatile private var terminalVisible = true
     private val screenUpdatePending = AtomicBoolean(false)
     private val connectedNotified = AtomicBoolean(false)
-    private val sessionStartPending = AtomicBoolean(false)
+    private val recoveryGuard = TerminalSessionRecoveryGuard()
 
     fun setTerminalVisible(visible: Boolean) {
         terminalVisible = visible
@@ -78,7 +77,7 @@ internal class TermuxTerminalViewModel(application: Application) : AndroidViewMo
     private val sessionClient = object : TerminalSessionClient {
         override fun onTextChanged(changedSession: TerminalSession) {
             if (changedSession.getPid() > 0 && connectedNotified.compareAndSet(false, true)) {
-                mainHandler.post { if (!shuttingDown && session === changedSession) status = "CONNECTED" }
+                mainHandler.post { if (!shuttingDown && recoveryGuard.isCurrentSession(session, changedSession)) status = "CONNECTED" }
             }
             scheduleTerminalRefresh()
         }
@@ -88,7 +87,7 @@ internal class TermuxTerminalViewModel(application: Application) : AndroidViewMo
         }
         override fun onSessionFinished(finishedSession: TerminalSession) {
             mainHandler.post {
-                if (!shuttingDown && session === finishedSession) {
+                if (!shuttingDown && recoveryGuard.isCurrentSession(session, finishedSession)) {
                     session = null
                     status = "EXITED"
                 }
@@ -192,7 +191,7 @@ internal class TermuxTerminalViewModel(application: Application) : AndroidViewMo
     }
 
     private fun startSession() {
-        if (shuttingDown || !sessionStartPending.compareAndSet(false, true)) return
+        if (shuttingDown || !recoveryGuard.tryBeginStart()) return
         status = "STARTING"
         connectedNotified.set(false)
         viewModelScope.launch(Dispatchers.IO) {
@@ -229,7 +228,7 @@ internal class TermuxTerminalViewModel(application: Application) : AndroidViewMo
                     if (!shuttingDown) status = "START FAILED"
                 }
             } finally {
-                sessionStartPending.set(false)
+                recoveryGuard.finishStart()
             }
         }
     }
