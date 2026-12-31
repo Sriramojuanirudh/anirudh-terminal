@@ -26,6 +26,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.nio.charset.StandardCharsets
 import java.io.File
+import java.util.concurrent.atomic.AtomicBoolean
 
 private const val MIN_TERMINAL_FONT_SIZE = 8
 private const val MAX_TERMINAL_FONT_SIZE = 32
