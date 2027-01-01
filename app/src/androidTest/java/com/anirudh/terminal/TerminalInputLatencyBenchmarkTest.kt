@@ -30,6 +30,7 @@ class TerminalInputLatencyBenchmarkTest {
     fun recordsWarmTerminalInputRoundTripLatency() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val shellReady = CountDownLatch(1)
+        val processExited = CountDownLatch(1)
         val expectedOutput = AtomicReference<String?>(null)
         val expectedOutputLatch = AtomicReference<CountDownLatch?>(null)
         val latestTranscript = AtomicReference("")
@@ -45,7 +46,7 @@ class TerminalInputLatencyBenchmarkTest {
             }
 
             override fun onTitleChanged(changedSession: TerminalSession) = Unit
-            override fun onSessionFinished(finishedSession: TerminalSession) = Unit
+            override fun onSessionFinished(finishedSession: TerminalSession) { processExited.countDown() }
             override fun onCopyTextToClipboard(session: TerminalSession, text: String) = Unit
             override fun onPasteTextFromClipboard(session: TerminalSession) = Unit
             override fun onBell(session: TerminalSession) = Unit
@@ -127,6 +128,7 @@ class TerminalInputLatencyBenchmarkTest {
             expectedOutputLatch.set(null)
             if (session.getPid() > 0 && session.isRunning()) {
                 session.finishIfRunning()
+                assertTrue("Benchmark shell did not exit cleanly", processExited.await(5, TimeUnit.SECONDS))
             }
         }
     }
