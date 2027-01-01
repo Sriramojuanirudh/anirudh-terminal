@@ -77,14 +77,21 @@ internal class TermuxTerminalViewModel(application: Application) : AndroidViewMo
 
     private val sessionClient = object : TerminalSessionClient {
         override fun onTextChanged(changedSession: TerminalSession) {
-            if (changedSession.getPid() > 0 && connectedNotified.compareAndSet(false, true)) {
-                mainHandler.post { if (!shuttingDown && recoveryGuard.isCurrentSession(session, changedSession)) status = "CONNECTED" }
+            mainHandler.post {
+                if (shuttingDown || !recoveryGuard.isCurrentSession(session, changedSession)) return@post
+                if (changedSession.getPid() > 0 && connectedNotified.compareAndSet(false, true)) {
+                    status = "CONNECTED"
+                }
+                scheduleTerminalRefresh()
             }
-            scheduleTerminalRefresh()
         }
         override fun onTitleChanged(changedSession: TerminalSession) {
             val newTitle = changedSession.getTitle() ?: "ANIRUDH TERMINAL"
-            mainHandler.post { if (!shuttingDown) title = newTitle }
+            mainHandler.post {
+                if (!shuttingDown && recoveryGuard.isCurrentSession(session, changedSession)) {
+                    title = newTitle
+                }
+            }
         }
         override fun onSessionFinished(finishedSession: TerminalSession) {
             mainHandler.post {
@@ -96,11 +103,14 @@ internal class TermuxTerminalViewModel(application: Application) : AndroidViewMo
         }
         override fun onCopyTextToClipboard(session: TerminalSession, text: String) {
             mainHandler.post {
-                clipboard.setPrimaryClip(ClipData.newPlainText("Terminal", text))
+                if (!shuttingDown && recoveryGuard.isCurrentSession(this@TermuxTerminalViewModel.session, session)) {
+                    clipboard.setPrimaryClip(ClipData.newPlainText("Terminal", text))
+                }
             }
         }
         override fun onPasteTextFromClipboard(session: TerminalSession) {
             mainHandler.post {
+                if (shuttingDown || !recoveryGuard.isCurrentSession(this@TermuxTerminalViewModel.session, session)) return@post
                 val clip = clipboard.primaryClip ?: return@post
                 if (clip.itemCount < 1) return@post
                 val bytes = clip.getItemAt(0).coerceToText(application).toString()
