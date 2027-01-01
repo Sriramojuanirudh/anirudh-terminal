@@ -60,6 +60,7 @@ internal class TermuxTerminalViewModel(application: Application) : AndroidViewMo
     @Volatile private var terminalVisible = true
     private val screenUpdatePending = AtomicBoolean(false)
     private val connectedNotified = AtomicBoolean(false)
+    private val recoveryGuard = TerminalSessionRecoveryGuard()
 
     fun setTerminalVisible(visible: Boolean) {
         terminalVisible = visible
@@ -77,7 +78,7 @@ internal class TermuxTerminalViewModel(application: Application) : AndroidViewMo
     private val sessionClient = object : TerminalSessionClient {
         override fun onTextChanged(changedSession: TerminalSession) {
             if (changedSession.getPid() > 0 && connectedNotified.compareAndSet(false, true)) {
-                mainHandler.post { if (!shuttingDown) status = "CONNECTED" }
+                mainHandler.post { if (!shuttingDown && recoveryGuard.isCurrentSession(session, changedSession)) status = "CONNECTED" }
             }
             scheduleTerminalRefresh()
         }
@@ -86,7 +87,12 @@ internal class TermuxTerminalViewModel(application: Application) : AndroidViewMo
             mainHandler.post { if (!shuttingDown) title = newTitle }
         }
         override fun onSessionFinished(finishedSession: TerminalSession) {
-            mainHandler.post { if (!shuttingDown) status = "EXITED" }
+            mainHandler.post {
+                if (!shuttingDown && recoveryGuard.isCurrentSession(session, finishedSession)) {
+                    session = null
+                    status = "EXITED"
+                }
+            }
         }
         override fun onCopyTextToClipboard(session: TerminalSession, text: String) {
             mainHandler.post {
@@ -170,12 +176,31 @@ internal class TermuxTerminalViewModel(application: Application) : AndroidViewMo
     }
 
     init {
+        startSession()
+    }
+
+    /**
+     * Starts a fresh local shell without blocking the UI. The atomic guard prevents
+     * repeated taps or lifecycle callbacks from creating overlapping sessions.
+     */
+    fun restartSession() {
+        if (shuttingDown) return
+        val activeSession = session
+        if (activeSession != null && activeSession.getPid() > 0 && activeSession.isRunning()) return
+        session = null
+        startSession()
+    }
+
+    private fun startSession() {
+        if (shuttingDown || !recoveryGuard.tryBeginStart()) return
+        status = "STARTING"
+        connectedNotified.set(false)
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 val environment = TerminalEnvironment(
-                    homeDirectory = application.filesDir,
+                    homeDirectory = getApplication<Application>().filesDir,
                     workspaceDirectory = workspaceDirectory,
-                    cacheDirectory = application.cacheDir
+                    cacheDirectory = getApplication<Application>().cacheDir
                 ).create()
                 val newSession = TerminalSession(
                     "/system/bin/sh",
@@ -188,12 +213,14 @@ internal class TermuxTerminalViewModel(application: Application) : AndroidViewMo
                 withContext(NonCancellable + Dispatchers.Main.immediate) {
                     if (shuttingDown) {
                         if (newSession.getPid() > 0 && newSession.isRunning()) newSession.finishIfRunning()
-                    } else {
+                    } else if (newSession.getPid() > 0 && newSession.isRunning()) {
                         session = newSession
                         terminalView?.let { view ->
                             if (view.mTermSession !== newSession) view.attachSession(newSession)
                         }
-                        if (newSession.getPid() > 0 && newSession.isRunning()) status = "CONNECTED"
+                        status = "CONNECTED"
+                    } else {
+                        status = "START FAILED"
                     }
                 }
             } catch (error: Exception) {
@@ -201,6 +228,8 @@ internal class TermuxTerminalViewModel(application: Application) : AndroidViewMo
                 withContext(NonCancellable + Dispatchers.Main.immediate) {
                     if (!shuttingDown) status = "START FAILED"
                 }
+            } finally {
+                recoveryGuard.finishStart()
             }
         }
     }

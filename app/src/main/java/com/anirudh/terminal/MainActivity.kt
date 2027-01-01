@@ -352,6 +352,14 @@ private fun TerminalPanel(model: TermuxTerminalViewModel, terminalAreaModifier: 
         StatusChip("SESSION", "LOCAL")
         StatusChip("SHELL", model.status)
     }
+    if (model.status == "EXITED" || model.status == "START FAILED") {
+        OutlinedButton(
+            onClick = model::restartSession,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 46.dp)
+        ) {
+            Text("RESTART LOCAL SHELL", color = Green, letterSpacing = 0.6.sp)
+        }
+    }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("DISPLAY SIZE", color = Muted, fontSize = 10.sp, letterSpacing = 1.sp)
