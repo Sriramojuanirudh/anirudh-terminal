@@ -117,12 +117,14 @@ fun EnterpriseStudioScreen(modifier: Modifier = Modifier) {
     }
 
     val normalizedQuery = searchQuery.trim().lowercase(Locale.ROOT)
-    val visibleWorkspaces = workspaces.filter { workspace ->
-        normalizedQuery.isBlank() ||
-            workspace.name.lowercase(Locale.ROOT).contains(normalizedQuery) ||
-            workspace.industry.label.lowercase(Locale.ROOT).contains(normalizedQuery) ||
-            workspace.description.lowercase(Locale.ROOT).contains(normalizedQuery) ||
-            workspace.requirements.any { it.label.lowercase(Locale.ROOT).contains(normalizedQuery) }
+    val visibleWorkspaces = remember(workspaces, normalizedQuery) {
+        workspaces.filter { workspace ->
+            normalizedQuery.isBlank() ||
+                workspace.name.lowercase(Locale.ROOT).contains(normalizedQuery) ||
+                workspace.industry.label.lowercase(Locale.ROOT).contains(normalizedQuery) ||
+                workspace.description.lowercase(Locale.ROOT).contains(normalizedQuery) ||
+                workspace.requirements.any { it.label.lowercase(Locale.ROOT).contains(normalizedQuery) }
+        }
     }
 
     Column(
