@@ -99,9 +99,9 @@ class TerminalInputLatencyBenchmarkTest {
 
                 // Encode the marker as octal so the shell's echoed command cannot
                 // satisfy the output check before printf actually runs.
-                val encoded = marker.map { char -> String.format(Locale.US, "\\\\%03o", char.code) }
+                val encoded = marker.map { char -> String.format(Locale.US, "\\%03o", char.code) }
                     .joinToString("")
-                val command = "printf '${encoded}\\\\n'\\n"
+                val command = "printf '${encoded}\\n'\n"
                 val bytes = command.toByteArray(StandardCharsets.UTF_8)
                 val startedAt = SystemClock.elapsedRealtimeNanos()
                 session.write(bytes, 0, bytes.size)
