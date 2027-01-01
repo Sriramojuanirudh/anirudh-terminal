@@ -1,13 +1,14 @@
 package com.anirudh.terminal
 
+import android.content.Context
+import android.content.pm.ApplicationInfo
 import android.os.SystemClock
 import android.util.Log
 import java.util.Locale
 
 /**
- * Debug-only local timing for workspace navigation. It records no user data and
- * sends nothing off-device. The measurement ends after the first Compose frame
- * following the selected workspace's composition.
+ * Local timing for workspace navigation. Runs only in debuggable app builds,
+ * records no user data and sends nothing off-device.
  */
 internal object WorkspacePerformanceDiagnostics {
     private const val TAG = "WorkspacePerf"
@@ -16,8 +17,11 @@ internal object WorkspacePerformanceDiagnostics {
     @Volatile private var fromTab: Int = -1
     @Volatile private var targetTab: Int = -1
 
-    fun beginTabSwitch(from: Int, to: Int) {
-        if (!BuildConfig.DEBUG || from == to) return
+    private fun isEnabled(context: Context): Boolean =
+        context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
+
+    fun beginTabSwitch(context: Context, from: Int, to: Int) {
+        if (!isEnabled(context) || from == to) return
         synchronized(this) {
             fromTab = from
             targetTab = to
@@ -25,8 +29,8 @@ internal object WorkspacePerformanceDiagnostics {
         }
     }
 
-    suspend fun finishAfterNextFrame(tab: Int) {
-        if (!BuildConfig.DEBUG) return
+    suspend fun finishAfterNextFrame(context: Context, tab: Int) {
+        if (!isEnabled(context)) return
         androidx.compose.runtime.withFrameNanos { }
         val result = synchronized(this) {
             if (startedAtNanos == 0L || targetTab != tab) null
