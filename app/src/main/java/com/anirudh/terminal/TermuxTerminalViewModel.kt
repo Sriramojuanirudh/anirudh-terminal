@@ -89,7 +89,7 @@ internal class TermuxTerminalViewModel(application: Application) : AndroidViewMo
         // Text and colour callbacks are already marshalled to main; avoid a second
         // Handler hop for the common path while keeping this safe for future callers.
         if (Looper.myLooper() == Looper.getMainLooper()) requestFrame()
-        else mainHandler.post(requestFrame)
+        else mainHandler.post { requestFrame() }
     }
 
     private val sessionClient = object : TerminalSessionClient {
