@@ -79,13 +79,17 @@ internal class TermuxTerminalViewModel(application: Application) : AndroidViewMo
      */
     private fun scheduleTerminalRefresh() {
         if (!terminalVisible || shuttingDown || !screenUpdatePending.compareAndSet(false, true)) return
-        mainHandler.post {
+        val requestFrame = {
             if (shuttingDown) {
                 screenUpdatePending.set(false)
-                return@post
+            } else {
+                Choreographer.getInstance().postFrameCallback(terminalFrameCallback)
             }
-            Choreographer.getInstance().postFrameCallback(terminalFrameCallback)
         }
+        // Text and colour callbacks are already marshalled to main; avoid a second
+        // Handler hop for the common path while keeping this safe for future callers.
+        if (Looper.myLooper() == Looper.getMainLooper()) requestFrame()
+        else mainHandler.post(requestFrame)
     }
 
     private val sessionClient = object : TerminalSessionClient {
