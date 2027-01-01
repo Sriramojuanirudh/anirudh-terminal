@@ -10,8 +10,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -91,33 +91,39 @@ fun InterfacePackStudioScreen(modifier: Modifier = Modifier) {
         }
     }
 
-    Column(
-        modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+    LazyColumn(
+        modifier = modifier.fillMaxSize().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("ANIRUDH INTERFACE STUDIO", style = MaterialTheme.typography.titleLarge, color = Color(0xFFD8B56D))
-        Text(
-            "Import and manage versioned 3D asset packages. Packages stay inside app-private storage; ZIP files cannot run scripts or executable code.",
-            style = MaterialTheme.typography.bodyMedium
-        )
-        Button(
-            onClick = { picker.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")) },
-            enabled = !busy,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text(if (busy) "IMPORTING…" else "IMPORT INTERFACE ZIP")
-        }
-        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
-            Text(status, modifier = Modifier.padding(14.dp), style = MaterialTheme.typography.bodyMedium)
-        }
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("INSTALLED PACKAGES", style = MaterialTheme.typography.titleMedium)
-            OutlinedButton(onClick = { refreshKey++ }, enabled = !busy) { Text("Refresh") }
+        item(key = "studio-header") {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("ANIRUDH INTERFACE STUDIO", style = MaterialTheme.typography.titleLarge, color = Color(0xFFD8B56D))
+                Text(
+                    "Import and manage versioned 3D asset packages. Packages stay inside app-private storage; ZIP files cannot run scripts or executable code.",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                Button(
+                    onClick = { picker.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")) },
+                    enabled = !busy,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(if (busy) "IMPORTING…" else "IMPORT INTERFACE ZIP")
+                }
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+                    Text(status, modifier = Modifier.padding(14.dp), style = MaterialTheme.typography.bodyMedium)
+                }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("INSTALLED PACKAGES", style = MaterialTheme.typography.titleMedium)
+                    OutlinedButton(onClick = { refreshKey++ }, enabled = !busy) { Text("Refresh") }
+                }
+            }
         }
         if (packs.isEmpty()) {
-            Text("No interface packages installed.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            item(key = "empty-pack-list") {
+                Text("No interface packages installed.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         } else {
-            packs.forEach { pack ->
+            items(packs, key = { pack -> "${pack.packId}:${pack.version}" }) { pack ->
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                     Column(
                         modifier = Modifier.fillMaxWidth().padding(14.dp),
@@ -146,22 +152,26 @@ fun InterfacePackStudioScreen(modifier: Modifier = Modifier) {
                 }
             }
         }
-        Spacer(Modifier.height(4.dp))
-        OutlinedButton(
-            onClick = {
-                scope.launch {
-                    val success = withContext(Dispatchers.IO) { manager.rollback() }
-                    status = if (success) "Restored the previous active package." else "No valid previous package is available."
-                    refreshKey++
-                }
-            },
-            enabled = !busy && active != null,
-            modifier = Modifier.fillMaxWidth()
-        ) { Text("ROLL BACK TO PREVIOUS INTERFACE") }
-        Text(
-            "Current stage: package import, integrity checks, installation and version switching. 3D rendering is not enabled yet.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        item(key = "rollback-action") {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Spacer(Modifier.height(4.dp))
+                OutlinedButton(
+                    onClick = {
+                        scope.launch {
+                            val success = withContext(Dispatchers.IO) { manager.rollback() }
+                            status = if (success) "Restored the previous active package." else "No valid previous package is available."
+                            refreshKey++
+                        }
+                    },
+                    enabled = !busy && active != null,
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("ROLL BACK TO PREVIOUS INTERFACE") }
+                Text(
+                    "Current stage: package import, integrity checks, installation and version switching. 3D rendering is not enabled yet.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
     }
 }
