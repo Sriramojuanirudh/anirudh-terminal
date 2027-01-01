@@ -119,8 +119,12 @@ internal class TermuxTerminalViewModel(application: Application) : AndroidViewMo
             }
         }
         override fun onBell(session: TerminalSession) = Unit
-        override fun onColorsChanged(session: TerminalSession) {
-            scheduleTerminalRefresh()
+        override fun onColorsChanged(changedSession: TerminalSession) {
+            mainHandler.post {
+                if (!shuttingDown && recoveryGuard.isCurrentSession(session, changedSession)) {
+                    scheduleTerminalRefresh()
+                }
+            }
         }
         override fun onTerminalCursorStateChange(state: Boolean) {
             mainHandler.post { terminalView?.setTerminalCursorBlinkerState(state, true) }
