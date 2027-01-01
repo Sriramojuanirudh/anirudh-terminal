@@ -5,7 +5,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.graphics.Typeface
-import android.os.Choreographer
+import android.view.Choreographer
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
