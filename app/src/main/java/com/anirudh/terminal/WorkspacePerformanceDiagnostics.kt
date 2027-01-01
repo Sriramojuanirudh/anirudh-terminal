@@ -2,6 +2,7 @@ package com.anirudh.terminal
 
 import android.os.SystemClock
 import android.util.Log
+import java.util.Locale
 
 /**
  * Debug-only local timing for workspace navigation. It records no user data and
@@ -10,6 +11,7 @@ import android.util.Log
  */
 internal object WorkspacePerformanceDiagnostics {
     private const val TAG = "WorkspacePerf"
+
     @Volatile private var startedAtNanos: Long = 0L
     @Volatile private var fromTab: Int = -1
     @Volatile private var targetTab: Int = -1
@@ -29,7 +31,8 @@ internal object WorkspacePerformanceDiagnostics {
         val result = synchronized(this) {
             if (startedAtNanos == 0L || targetTab != tab) null
             else {
-                val elapsedMillis = (SystemClock.elapsedRealtimeNanos() - startedAtNanos) / 1_000_000.0
+                val elapsedMillis =
+                    (SystemClock.elapsedRealtimeNanos() - startedAtNanos) / 1_000_000.0
                 val from = fromTab
                 startedAtNanos = 0L
                 fromTab = -1
@@ -37,7 +40,12 @@ internal object WorkspacePerformanceDiagnostics {
                 Triple(from, tab, elapsedMillis)
             }
         } ?: return
-        Log.i(TAG, "Workspace ${'$'}{label(result.first)} -> ${'$'}{label(result.second)} first-frame=${'$'}{String.format(java.util.Locale.US, "%.2f", result.third)}ms")
+
+        val elapsedText = String.format(Locale.US, "%.2f", result.third)
+        Log.i(
+            TAG,
+            "Workspace ${label(result.first)} -> ${label(result.second)} first-frame=${elapsedText}ms"
+        )
     }
 
     private fun label(tab: Int): String = when (tab) {
