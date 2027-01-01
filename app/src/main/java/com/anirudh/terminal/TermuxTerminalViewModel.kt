@@ -86,21 +86,25 @@ internal class TermuxTerminalViewModel(application: Application) : AndroidViewMo
                 Choreographer.getInstance().postFrameCallback(terminalFrameCallback)
             }
         }
-        // Text and colour callbacks are already marshalled to main; avoid a second
-        // Handler hop for the common path while keeping this safe for future callers.
+        // Session callbacks can arrive off-main. The atomic gate ensures only one
+        // main-queue hop is pending for a burst of output.
         if (Looper.myLooper() == Looper.getMainLooper()) requestFrame()
         else mainHandler.post { requestFrame() }
     }
 
     private val sessionClient = object : TerminalSessionClient {
         override fun onTextChanged(changedSession: TerminalSession) {
-            mainHandler.post {
-                if (shuttingDown || !recoveryGuard.isCurrentSession(session, changedSession)) return@post
-                if (changedSession.getPid() > 0 && connectedNotified.compareAndSet(false, true)) {
-                    status = "CONNECTED"
+            if (shuttingDown || !recoveryGuard.isCurrentSession(session, changedSession)) return
+            if (changedSession.getPid() > 0 && connectedNotified.compareAndSet(false, true)) {
+                // Publish the one-time connection state change on main, not every output chunk.
+                mainHandler.post {
+                    if (!shuttingDown && recoveryGuard.isCurrentSession(session, changedSession)) {
+                        status = "CONNECTED"
+                    }
                 }
-                scheduleTerminalRefresh()
             }
+            // The atomic frame gate coalesces output bursts before they enter the main queue.
+            scheduleTerminalRefresh()
         }
         override fun onTitleChanged(changedSession: TerminalSession) {
             val newTitle = changedSession.getTitle() ?: "ANIRUDH TERMINAL"
