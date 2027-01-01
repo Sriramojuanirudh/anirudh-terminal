@@ -5,6 +5,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.graphics.Typeface
+import android.os.Choreographer
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -59,6 +60,10 @@ internal class TermuxTerminalViewModel(application: Application) : AndroidViewMo
     @Volatile private var shuttingDown = false
     @Volatile private var terminalVisible = true
     private val screenUpdatePending = AtomicBoolean(false)
+    private val terminalFrameCallback = Choreographer.FrameCallback {
+        screenUpdatePending.set(false)
+        if (!shuttingDown && terminalVisible) terminalView?.onScreenUpdated()
+    }
     private val connectedNotified = AtomicBoolean(false)
     private val recoveryGuard = TerminalSessionRecoveryGuard()
 
@@ -67,11 +72,19 @@ internal class TermuxTerminalViewModel(application: Application) : AndroidViewMo
         if (visible) scheduleTerminalRefresh()
     }
 
+    /**
+     * TerminalSession may report several buffer changes before the next display frame.
+     * Keep the emulator buffer updates synchronous in the library, but request at most
+     * one TerminalView refresh per frame so bursts do not queue redundant redraws.
+     */
     private fun scheduleTerminalRefresh() {
-        if (!terminalVisible || !screenUpdatePending.compareAndSet(false, true)) return
+        if (!terminalVisible || shuttingDown || !screenUpdatePending.compareAndSet(false, true)) return
         mainHandler.post {
-            screenUpdatePending.set(false)
-            if (!shuttingDown) terminalView?.onScreenUpdated()
+            if (shuttingDown) {
+                screenUpdatePending.set(false)
+                return@post
+            }
+            Choreographer.getInstance().postFrameCallback(terminalFrameCallback)
         }
     }
 
@@ -286,6 +299,8 @@ internal class TermuxTerminalViewModel(application: Application) : AndroidViewMo
 
     override fun onCleared() {
         shuttingDown = true
+        Choreographer.getInstance().removeFrameCallback(terminalFrameCallback)
+        screenUpdatePending.set(false)
         val activeSession = session
         session = null
         if (activeSession != null && activeSession.getPid() > 0 && activeSession.isRunning()) {
