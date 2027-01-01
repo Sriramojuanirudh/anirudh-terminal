@@ -59,9 +59,9 @@ internal class TermuxTerminalViewModel(application: Application) : AndroidViewMo
     private var terminalView: TerminalView? = null
     @Volatile private var shuttingDown = false
     @Volatile private var terminalVisible = true
-    private val screenUpdatePending = AtomicBoolean(false)
+    private val refreshGate = TerminalRefreshGate()
     private val terminalFrameCallback = Choreographer.FrameCallback {
-        screenUpdatePending.set(false)
+        refreshGate.onFrame()
         if (!shuttingDown && terminalVisible) terminalView?.onScreenUpdated()
     }
     private val connectedNotified = AtomicBoolean(false)
@@ -78,10 +78,10 @@ internal class TermuxTerminalViewModel(application: Application) : AndroidViewMo
      * one TerminalView refresh per frame so bursts do not queue redundant redraws.
      */
     private fun scheduleTerminalRefresh() {
-        if (!terminalVisible || shuttingDown || !screenUpdatePending.compareAndSet(false, true)) return
+        if (!terminalVisible || shuttingDown || !refreshGate.trySchedule()) return
         val requestFrame = {
             if (shuttingDown) {
-                screenUpdatePending.set(false)
+                refreshGate.cancel()
             } else {
                 Choreographer.getInstance().postFrameCallback(terminalFrameCallback)
             }
@@ -308,7 +308,7 @@ internal class TermuxTerminalViewModel(application: Application) : AndroidViewMo
     override fun onCleared() {
         shuttingDown = true
         Choreographer.getInstance().removeFrameCallback(terminalFrameCallback)
-        screenUpdatePending.set(false)
+        refreshGate.cancel()
         val activeSession = session
         session = null
         if (activeSession != null && activeSession.getPid() > 0 && activeSession.isRunning()) {
