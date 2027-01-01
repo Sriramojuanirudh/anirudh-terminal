@@ -161,6 +161,7 @@ private fun TerminalHome(profile: LocalUserProfile, model: TermuxTerminalViewMod
     val notificationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     LaunchedEffect(selectedTab) {
         model.setTerminalVisible(selectedTab == 0)
+        WorkspacePerformanceDiagnostics.finishAfterNextFrame(selectedTab)
     }
     LaunchedEffect(Unit) {
         TerminalNotifications.ensureChannels(context)
@@ -220,17 +221,35 @@ private fun TerminalHome(profile: LocalUserProfile, model: TermuxTerminalViewMod
         },
         bottomBar = {
             NavigationBar(containerColor = Panel, tonalElevation = 8.dp) {
-                NavigationBarItem(selected = selectedTab == 0, onClick = { selectedTab = 0 },
+                NavigationBarItem(selected = selectedTab == 0, onClick = {
+                        WorkspacePerformanceDiagnostics.beginTabSwitch(selectedTab, 0)
+                        selectedTab = 0
+                    },
                     icon = { Text("⌘", fontSize = 18.sp) }, label = { Text("Terminal") })
-                NavigationBarItem(selected = selectedTab == 1, onClick = { selectedTab = 1 },
+                NavigationBarItem(selected = selectedTab == 1, onClick = {
+                        WorkspacePerformanceDiagnostics.beginTabSwitch(selectedTab, 1)
+                        selectedTab = 1
+                    },
                     icon = { Text("▤", fontSize = 18.sp) }, label = { Text("Learn") })
-                NavigationBarItem(selected = selectedTab == 2, onClick = { selectedTab = 2 },
+                NavigationBarItem(selected = selectedTab == 2, onClick = {
+                        WorkspacePerformanceDiagnostics.beginTabSwitch(selectedTab, 2)
+                        selectedTab = 2
+                    },
                     icon = { Text("▣", fontSize = 18.sp) }, label = { Text("Projects") })
-                NavigationBarItem(selected = selectedTab == 3, onClick = { selectedTab = 3 },
+                NavigationBarItem(selected = selectedTab == 3, onClick = {
+                        WorkspacePerformanceDiagnostics.beginTabSwitch(selectedTab, 3)
+                        selectedTab = 3
+                    },
                     icon = { Text("⌁", fontSize = 18.sp) }, label = { Text("Lab") })
-                NavigationBarItem(selected = selectedTab == 4, onClick = { selectedTab = 4 },
+                NavigationBarItem(selected = selectedTab == 4, onClick = {
+                        WorkspacePerformanceDiagnostics.beginTabSwitch(selectedTab, 4)
+                        selectedTab = 4
+                    },
                     icon = { Text("▦", fontSize = 18.sp) }, label = { Text("Enterprise") })
-                NavigationBarItem(selected = selectedTab == 5, onClick = { selectedTab = 5 },
+                NavigationBarItem(selected = selectedTab == 5, onClick = {
+                        WorkspacePerformanceDiagnostics.beginTabSwitch(selectedTab, 5)
+                        selectedTab = 5
+                    },
                     icon = { Text("◈", fontSize = 18.sp) }, label = { Text("Design") })
             }
         }
