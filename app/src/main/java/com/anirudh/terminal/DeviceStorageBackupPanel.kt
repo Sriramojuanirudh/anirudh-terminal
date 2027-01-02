@@ -47,6 +47,19 @@ internal fun DeviceStorageBackupPanel() {
         folderName = withContext(Dispatchers.IO) { manager.folderName() }
     }
 
+    val backupPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            scope.launch {
+                status = "Verifying backup contents and checksums…"
+                runCatching { withContext(Dispatchers.IO) { manager.verifyBackup(uri) } }
+                    .onSuccess { result ->
+                        status = "Verified ${result.verifiedFiles} files (${result.totalBytes} bytes). No data was restored or changed."
+                    }
+                    .onFailure { status = it.message ?: "Backup verification failed." }
+            }
+        }
+    }
+
     val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) {
             runCatching {
@@ -103,6 +116,10 @@ internal fun DeviceStorageBackupPanel() {
                     modifier = Modifier.weight(1f)
                 ) { Text("BACK UP NOW") }
             }
+            OutlinedButton(
+                onClick = { backupPicker.launch(arrayOf("application/zip", "application/octet-stream")) },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("VERIFY EXISTING BACKUP") }
             Text(status, color = StorageMuted, fontSize = 10.sp)
         }
     }
