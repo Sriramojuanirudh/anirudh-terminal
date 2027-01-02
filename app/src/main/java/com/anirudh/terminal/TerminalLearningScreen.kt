@@ -329,13 +329,9 @@ internal fun TerminalLearningScreen(
                  Text("A fresh set is selected each Monday. Your score is saved locally with your learning progress.", color = Color(0xFFC8CFD9), fontSize = 11.sp)
                  when {
                      weeklyResult != null -> {
-                         Text(
                          val weeklyStatusLabel = if (weeklyResult.score >= 4) "STRONG MASTERY" else "REVIEW RECOMMENDED"
                          Text(
                              "THIS WEEK: " + weeklyResult.score + "/5 • " + weeklyStatusLabel,
-                             color = Color(0xFFFFD779),
-                             style = MaterialTheme.typography.titleMedium
-                         )
                              color = Color(0xFFFFD779),
                              style = MaterialTheme.typography.titleMedium
                          )
