@@ -63,6 +63,37 @@ internal class ProjectWorkspaceStore(rootDirectory: File) {
             .sortedWith(compareByDescending<WorkspaceEntry> { it.isDirectory }.thenBy { it.name.lowercase() })
     }
 
+    /**
+     * Returns a bounded recursive file inventory for project tooling and build detection.
+     * Symlinks escaping the project are excluded by listEntries canonical-path checks.
+     */
+    fun listProjectFilePaths(
+        projectName: String,
+        maxEntries: Int = 1000,
+        maxDepth: Int = 8
+    ): List<String> {
+        if (maxEntries !in 1..10_000 || maxDepth !in 0..16) {
+            throw IOException("Invalid project inventory limits.")
+        }
+        val directories = java.util.ArrayDeque<Pair<String, Int>>()
+        val files = mutableListOf<String>()
+        directories.addLast("" to 0)
+        var visited = 0
+        while (directories.isNotEmpty() && visited < maxEntries) {
+            val (directory, depth) = directories.removeFirst()
+            for (entry in listEntries(projectName, directory)) {
+                visited++
+                if (visited > maxEntries) break
+                if (entry.isDirectory) {
+                    if (depth < maxDepth) directories.addLast(entry.relativePath to depth + 1)
+                } else {
+                    files += entry.relativePath
+                }
+            }
+        }
+        return files
+    }
+
     fun createDirectory(projectName: String, relativePath: String): File {
         val target = resolveProject(projectName).let { resolveInside(it, relativePath) }
         if (!target.mkdirs()) throw IOException("Folder could not be created.")
