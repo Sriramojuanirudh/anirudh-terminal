@@ -7,6 +7,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.IOException
+import java.nio.file.Files
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -80,6 +81,90 @@ internal class StorageBackupManager(private val context: Context) {
         if (stage.exists() && !stage.deleteRecursively()) {
             throw IOException("Could not discard staged restore files.")
         }
+    }
+
+    fun applyRestore(id: String): BackupRestoreTransactionResult {
+        val parsedId = try {
+            UUID.fromString(id).toString()
+        } catch (error: Exception) {
+            throw IOException("Invalid restore staging identifier.", error)
+        }
+        if (!parsedId.equals(id, ignoreCase = true)) throw IOException("Invalid restore staging identifier.")
+
+        val stagingParent = File(context.noBackupFilesDir, "restore-staging")
+        if (Files.isSymbolicLink(stagingParent.toPath())) {
+            throw IOException("Restore staging storage cannot be a symbolic link.")
+        }
+        val parent = stagingParent.canonicalFile
+        val rawStage = File(parent, id)
+        if (Files.isSymbolicLink(rawStage.toPath())) throw IOException("Restore stage cannot be a symbolic link.")
+        val stage = rawStage.canonicalFile
+        if (stage.parentFile != parent || !stage.isDirectory) {
+            throw IOException("The prepared restore is no longer available.")
+        }
+
+        val projectsStage = File(stage, "projects")
+        if (Files.isSymbolicLink(projectsStage.toPath())) throw IOException("Project staging cannot be a symbolic link.")
+        if (!projectsStage.exists() && !projectsStage.mkdirs()) {
+            throw IOException("Could not prepare the restored project workspace.")
+        }
+        val fileReplacements = mutableListOf(
+            RestoreFileReplacement(projectsStage, File(context.filesDir, "projects"))
+        )
+
+        val terminalStage = File(stage, "terminal")
+        if (Files.isSymbolicLink(terminalStage.toPath())) {
+            throw IOException("Terminal staging cannot be a symbolic link.")
+        }
+        listOf(".mkshrc", "bin", ".config", ".local").forEach { name ->
+            val source = File(terminalStage, name)
+            if (source.exists()) {
+                fileReplacements += RestoreFileReplacement(source, File(context.filesDir, name))
+            }
+        }
+
+        val learningStage = File(stage, "learning")
+        if (Files.isSymbolicLink(learningStage.toPath())) {
+            throw IOException("Learning staging cannot be a symbolic link.")
+        }
+        val preferenceFiles = learningStage.listFiles()?.sortedBy { it.name } ?: emptyList()
+        if (preferenceFiles.any { file ->
+                !file.isFile || Files.isSymbolicLink(file.toPath()) || !file.name.endsWith(".xml")
+            }
+        ) {
+            throw IOException("The staged learning data contains an unsupported file.")
+        }
+
+        val preferenceNames = preferenceFiles.map { it.name.removeSuffix(".xml") }
+        if (preferenceNames.any { !SharedPreferencesRestoreCodec.isRestorablePreferenceName(it) }) {
+            throw IOException("The backup contains a preference file outside the supported restore scope.")
+        }
+
+        val backupProfileIds = BackupProfileMapper.collectProfileIds(preferenceNames.toSet())
+        val profileMapping = if (backupProfileIds.isEmpty()) {
+            emptyMap()
+        } else {
+            val profileStore = LocalProfileStore(context)
+            val localProfiles = profileStore.profiles()
+            BackupProfileMapper.createIdMapping(
+                backupProfileIds = backupProfileIds,
+                localProfileIds = localProfiles.map { it.id }.toSet(),
+                activeProfileId = profileStore.activeProfile()?.id
+            )
+        }
+        val preferenceReplacements = preferenceFiles.map { file ->
+            val sourceName = file.name.removeSuffix(".xml")
+            val targetName = BackupProfileMapper.remapPreferenceName(sourceName, profileMapping)
+            RestorePreferenceReplacement(targetName, file)
+        }
+
+        val result = BackupRestoreTransaction(context).apply(
+            stageDirectory = stage,
+            fileReplacements = fileReplacements,
+            preferenceReplacements = preferenceReplacements
+        )
+        stage.deleteRecursively()
+        return result
     }
 
     fun createBackup(): String {
