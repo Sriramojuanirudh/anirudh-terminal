@@ -179,9 +179,9 @@ internal fun DeviceStorageBackupPanel() {
             title = { Text("Apply this backup?") },
             text = {
                 Text(
-                    "This replaces matching project files, selected terminal configuration and learning preferences. " +
-                        "Items absent from the backup are left unchanged. Existing data is snapshotted for rollback. " +
-                        "The encrypted profile registry and Android Keystore keys are not included. The app reloads after a successful restore."
+                    "The Projects workspace and any included terminal configuration paths (such as bin, .config and .local) are replaced with the backup contents. " +
+                        "Newer files inside those replaced directories may be removed. Learning preference files included in the backup are restored; preference files absent from it remain unchanged. " +
+                        "Existing data is snapshotted for rollback. The encrypted profile registry and Android Keystore keys are not included. The app reloads after a successful restore."
                 )
             },
             confirmButton = {
