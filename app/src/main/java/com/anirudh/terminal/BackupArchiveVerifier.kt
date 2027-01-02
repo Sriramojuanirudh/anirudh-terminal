@@ -5,6 +5,8 @@ import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.InputStream
+import java.io.File
+import java.io.FileOutputStream
 import java.security.MessageDigest
 import java.util.zip.ZipInputStream
 
@@ -25,7 +27,28 @@ internal object BackupArchiveVerifier {
 
     private data class ActualFile(val sizeBytes: Long, val sha256: String)
 
-    fun verify(input: InputStream): BackupArchiveVerification {
+    fun verify(input: InputStream): BackupArchiveVerification = process(input, null)
+
+    /**
+     * Revalidates and extracts only into a new private staging directory.
+     * Live app data is never modified by this operation.
+     */
+    fun verifyAndStage(input: InputStream, stagingRoot: File): BackupArchiveVerification {
+        if (stagingRoot.exists() && (stagingRoot.list()?.isNotEmpty() != false)) {
+            throw IOException("Restore staging directory must be empty.")
+        }
+        if (!stagingRoot.exists() && !stagingRoot.mkdirs()) {
+            throw IOException("Could not create restore staging directory.")
+        }
+        return try {
+            process(input, stagingRoot)
+        } catch (error: Exception) {
+            stagingRoot.deleteRecursively()
+            throw error
+        }
+    }
+
+    private fun process(input: InputStream, stagingRoot: File?): BackupArchiveVerification {
         val actualFiles = linkedMapOf<String, ActualFile>()
         var manifestBytes: ByteArray? = null
         var totalBytes = 0L
@@ -46,7 +69,20 @@ internal object BackupArchiveVerifier {
                 } else {
                     if (actualFiles.containsKey(path)) throw IOException("Backup contains duplicate file paths.")
                     val remainingTotal = MAX_TOTAL_BYTES - totalBytes
-                    val integrity = digestBounded(zip, minOf(MAX_FILE_BYTES, remainingTotal), path)
+                    val destination = stagingRoot?.let { stagedFile(it, path) }
+                    val integrity = if (destination == null) {
+                        digestBounded(zip, minOf(MAX_FILE_BYTES, remainingTotal), path, null)
+                    } else {
+                        destination.parentFile?.let { parent ->
+                            if (!parent.exists() && !parent.mkdirs()) {
+                                throw IOException("Could not create restore staging folder.")
+                            }
+                        }
+                        if (!destination.createNewFile()) throw IOException("Duplicate staged backup path.")
+                        FileOutputStream(destination).use { output ->
+                            digestBounded(zip, minOf(MAX_FILE_BYTES, remainingTotal), path, output)
+                        }
+                    }
                     totalBytes += integrity.sizeBytes
                     actualFiles[path] = integrity
                 }
@@ -131,7 +167,12 @@ internal object BackupArchiveVerifier {
             name.startsWith("terminal_achievements_") && name.endsWith(".xml") ||
             name.startsWith("terminal_practice_") && name.endsWith(".xml")
 
-    private fun digestBounded(input: InputStream, maxBytes: Long, path: String): ActualFile {
+    private fun digestBounded(
+        input: InputStream,
+        maxBytes: Long,
+        path: String,
+        output: java.io.OutputStream?
+    ): ActualFile {
         val digest = MessageDigest.getInstance("SHA-256")
         val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
         var total = 0L
@@ -144,10 +185,26 @@ internal object BackupArchiveVerifier {
             }
             total += count
             digest.update(buffer, 0, count)
+            output?.write(buffer, 0, count)
         }
         return ActualFile(total, digest.digest().joinToString("") {
             "%02x".format(it.toInt() and 0xff)
         })
+    }
+
+    private fun stagedFile(root: File, archivePath: String): File {
+        val relative = when {
+            archivePath.startsWith("Projects/") -> "projects/" + archivePath.removePrefix("Projects/")
+            archivePath.startsWith("Terminal/") -> "terminal/" + archivePath.removePrefix("Terminal/")
+            archivePath.startsWith("Learning/") -> "learning/" + archivePath.removePrefix("Learning/")
+            else -> throw IOException("Unexpected backup staging path.")
+        }
+        val canonicalRoot = root.canonicalFile
+        val destination = File(canonicalRoot, relative).canonicalFile
+        if (!destination.toPath().startsWith(canonicalRoot.toPath())) {
+            throw IOException("Backup staging path escapes its destination.")
+        }
+        return destination
     }
 
     private fun readBounded(input: InputStream, maxBytes: Int): ByteArray {
