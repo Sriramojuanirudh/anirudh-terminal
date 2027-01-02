@@ -54,6 +54,9 @@ internal class StorageBackupManager(private val context: Context) {
         if (!stagingParent.exists() && !stagingParent.mkdirs()) {
             throw IOException("Could not create private restore staging storage.")
         }
+        stagingParent.listFiles()?.filter { candidate ->
+            candidate.isDirectory && System.currentTimeMillis() - candidate.lastModified() > RESTORE_STAGE_MAX_AGE_MS
+        }?.forEach { expired -> expired.deleteRecursively() }
         val id = UUID.randomUUID().toString()
         val stageDirectory = File(stagingParent, id)
         val input = context.contentResolver.openInputStream(uri)
@@ -174,5 +177,6 @@ internal class StorageBackupManager(private val context: Context) {
     private companion object {
         const val PREFERENCES = "anirudh_storage"
         const val KEY_TREE_URI = "selected_tree_uri"
+        const val RESTORE_STAGE_MAX_AGE_MS = 24L * 60L * 60L * 1000L
     }
 }
