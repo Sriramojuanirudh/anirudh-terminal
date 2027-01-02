@@ -272,12 +272,14 @@ internal object BackupArchiveVerifier {
     }
 
     private fun isAllowedLearningFile(name: String): Boolean =
-        name == "terminal_preferences.xml" ||
-            name == "terminal_learning.xml" ||
-            name.startsWith("terminal_learning_") && name.endsWith(".xml") ||
-            name.startsWith("terminal_assessment_") && name.endsWith(".xml") ||
-            name.startsWith("terminal_achievements_") && name.endsWith(".xml") ||
-            name.startsWith("terminal_practice_") && name.endsWith(".xml")
+        !name.contains('/') && (
+            name == "terminal_preferences.xml" ||
+                name == "terminal_learning.xml" ||
+                name.startsWith("terminal_learning_") && name.endsWith(".xml") ||
+                name.startsWith("terminal_assessment_") && name.endsWith(".xml") ||
+                name.startsWith("terminal_achievements_") && name.endsWith(".xml") ||
+                name.startsWith("terminal_practice_") && name.endsWith(".xml")
+            )
 
     private fun digestBounded(
         input: InputStream,
