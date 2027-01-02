@@ -168,6 +168,17 @@ class BackupArchiveVerifierTest {
         }
     }
 
+    @Test
+    fun rejectsDecimalNumberForIntegerFileSize() {
+        val valid = createManifest("Projects/readme.txt", "abc")
+        val invalidType = valid.replace("\"sizeBytes\":3", "\"sizeBytes\":3.0")
+        assertThrows(IOException::class.java) {
+            BackupArchiveVerifier.verify(ByteArrayInputStream(
+                createArchive("Projects/readme.txt", "abc", manifestOverride = invalidType)
+            ))
+        }
+    }
+
     private fun replaceZipEntry(source: ByteArray, oldPath: String, newPath: String): ByteArray {
         val output = ByteArrayOutputStream()
         java.util.zip.ZipInputStream(ByteArrayInputStream(source)).use { input ->
