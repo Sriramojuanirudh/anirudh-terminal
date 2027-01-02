@@ -137,12 +137,10 @@ internal object BackupArchiveVerifier {
                     when (name) {
                         "product" -> product = readString(reader, "product")
                         "backupVersion" -> {
-                            requireToken(reader, JsonToken.NUMBER, "backupVersion")
-                            backupVersion = reader.nextLong()
+                            backupVersion = readInteger(reader, "backupVersion")
                         }
                         "createdAt" -> {
-                            requireToken(reader, JsonToken.NUMBER, "createdAt")
-                            createdAt = reader.nextLong()
+                            createdAt = readInteger(reader, "createdAt")
                         }
                         "integrityAlgorithm" -> integrityAlgorithm = readString(reader, "integrityAlgorithm")
                         "privacy" -> privacy = readString(reader, "privacy")
@@ -216,8 +214,7 @@ internal object BackupArchiveVerifier {
             when (name) {
                 "path" -> path = readString(reader, "file path")
                 "sizeBytes" -> {
-                    requireToken(reader, JsonToken.NUMBER, "file size")
-                    sizeBytes = reader.nextLong()
+                    sizeBytes = readInteger(reader, "file size")
                 }
                 "sha256" -> sha256 = readString(reader, "file digest")
                 else -> throw IOException("Backup manifest contains an unexpected file field.")
@@ -243,6 +240,16 @@ internal object BackupArchiveVerifier {
     private fun readString(reader: JsonReader, label: String): String {
         requireToken(reader, JsonToken.STRING, label)
         return reader.nextString()
+    }
+
+    private fun readInteger(reader: JsonReader, label: String): Long {
+        requireToken(reader, JsonToken.NUMBER, label)
+        val raw = reader.nextString()
+        if (!raw.matches(Regex("0|[1-9][0-9]*"))) {
+            throw IOException("Backup manifest has an invalid $label value.")
+        }
+        return raw.toLongOrNull()
+            ?: throw IOException("Backup manifest has an out-of-range $label value.")
     }
 
     private fun requireToken(reader: JsonReader, expected: JsonToken, label: String) {
