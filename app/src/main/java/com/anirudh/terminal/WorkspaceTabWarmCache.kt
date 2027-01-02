@@ -28,7 +28,7 @@ internal object WorkspaceTabWarmCache {
             .toList()
             .takeLast(maxWarmNonTerminalTabs)
         val next = if (selectedTab == TERMINAL_TAB) recent
-            else (recent + selectedTab).takeLast(MAX_WARM_NON_TERMINAL_TABS)
+            else (recent + selectedTab).takeLast(maxWarmNonTerminalTabs)
         return listOf(TERMINAL_TAB) + next
     }
 }
