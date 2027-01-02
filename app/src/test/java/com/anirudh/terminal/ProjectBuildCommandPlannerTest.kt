@@ -44,12 +44,22 @@ class ProjectBuildCommandPlannerTest {
         assertFalse(plan?.arguments?.any { it == "install" } == true)
     }
 
+    @Test fun conflictingNodeLockfilesRequireManualResolution() {
+        assertNull(
+            ProjectBuildCommandPlanner.plan(
+                profile("node"), ProjectBuildTask.TEST,
+                listOf("package.json", "package-lock.json", "pnpm-lock.yaml")
+            )
+        )
+    }
+
     @Test fun pythonOnlyPlansTestsAndDoesNotInstallDependencies() {
         val plan = ProjectBuildCommandPlanner.plan(
             profile("python"), ProjectBuildTask.TEST, listOf("pyproject.toml")
         )
         assertEquals(listOf("-m", "pytest"), plan?.arguments)
         assertFalse(plan?.mayResolveNetworkDependencies == true)
+        assertTrue(plan?.projectCodeMayAccessNetwork == true)
         assertNull(
             ProjectBuildCommandPlanner.plan(
                 profile("python"), ProjectBuildTask.BUILD, listOf("pyproject.toml")
