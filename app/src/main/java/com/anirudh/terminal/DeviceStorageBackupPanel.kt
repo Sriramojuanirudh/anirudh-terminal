@@ -191,7 +191,7 @@ internal fun DeviceStorageBackupPanel() {
                         scope.launch {
                             isRestoring = true
                             val result = runCatching {
-                                withContext(Dispatchers.IO) { manager.applyRestore(stageId = stagedRestoreId ?: return@withContext null) }
+                                withContext(Dispatchers.IO) { manager.applyRestore(id = stagedRestoreId ?: return@withContext null) }
                             }
                             result.onSuccess { restored ->
                                 if (restored != null) {
