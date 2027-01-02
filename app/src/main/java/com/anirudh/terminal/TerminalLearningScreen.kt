@@ -330,7 +330,12 @@ internal fun TerminalLearningScreen(
                  when {
                      weeklyResult != null -> {
                          Text(
-                             "THIS WEEK: \${weeklyResult.score}/5 \${if (weeklyResult.score >= 4) "• STRONG MASTERY" else "• REVIEW RECOMMENDED"}",
+                         val weeklyStatusLabel = if (weeklyResult.score >= 4) "STRONG MASTERY" else "REVIEW RECOMMENDED"
+                         Text(
+                             "THIS WEEK: " + weeklyResult.score + "/5 • " + weeklyStatusLabel,
+                             color = Color(0xFFFFD779),
+                             style = MaterialTheme.typography.titleMedium
+                         )
                              color = Color(0xFFFFD779),
                              style = MaterialTheme.typography.titleMedium
                          )
@@ -341,7 +346,7 @@ internal fun TerminalLearningScreen(
                      }
                      weeklyCandidates.size < 5 -> {
                          Text(
-                             "Complete five modules to unlock the weekly checkpoint. Current progress: \${weeklyCandidates.size}/5.",
+                             "Complete five modules to unlock the weekly checkpoint. Current progress: ${weeklyCandidates.size}/5.",
                              color = Color(0xFFC8CFD9),
                              fontSize = 11.sp
                          )
@@ -365,8 +370,8 @@ internal fun TerminalLearningScreen(
                          }
                          val question = weeklyQuestions.getOrNull(weeklyIndex)
                          if (question != null) {
-                             Text("QUESTION \${weeklyIndex + 1} OF \${weeklyQuestions.size}", color = Color(0xFFFFD779), fontSize = 10.sp)
-                             Text("MODULE \${question.id} • \${question.title}", color = Color.White, style = MaterialTheme.typography.titleSmall)
+                             Text("QUESTION ${weeklyIndex + 1} OF ${weeklyQuestions.size}", color = Color(0xFFFFD779), fontSize = 10.sp)
+                             Text("MODULE ${question.id} • ${question.title}", color = Color.White, style = MaterialTheme.typography.titleSmall)
                              Text(question.question, color = Color(0xFFC8CFD9), style = MaterialTheme.typography.bodyMedium)
                              question.options.forEachIndexed { optionIndex, option ->
                                  Row(
