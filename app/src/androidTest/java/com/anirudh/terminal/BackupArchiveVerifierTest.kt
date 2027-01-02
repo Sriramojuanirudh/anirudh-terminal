@@ -179,6 +179,33 @@ class BackupArchiveVerifierTest {
         }
     }
 
+    @Test
+    fun verifiesProfileScopedLearningProgressFiles() {
+        val archive = createArchive("Learning/terminal_learning_profile123.xml", "<map/>")
+        val result = BackupArchiveVerifier.verify(ByteArrayInputStream(archive))
+        assertEquals(1, result.verifiedFiles)
+    }
+
+    @Test
+    fun stagesProfileScopedLearningProgressFiles() {
+        val context = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
+        val stage = File(context.cacheDir, "backup-learning-stage-\${System.nanoTime()}")
+        val archive = createArchive("Learning/terminal_learning_profile123.xml", "<map/>")
+
+        BackupArchiveVerifier.verifyAndStage(ByteArrayInputStream(archive), stage)
+
+        assertTrue(File(stage, "learning/terminal_learning_profile123.xml").readText() == "<map/>")
+        stage.deleteRecursively()
+    }
+
+    @Test
+    fun rejectsProfileRegistryFromLearningArchiveRoot() {
+        val archive = createArchive("Learning/anirudh_local_profiles.xml", "encrypted")
+        assertThrows(IOException::class.java) {
+            BackupArchiveVerifier.verify(ByteArrayInputStream(archive))
+        }
+    }
+
     private fun replaceZipEntry(source: ByteArray, oldPath: String, newPath: String): ByteArray {
         val output = ByteArrayOutputStream()
         java.util.zip.ZipInputStream(ByteArrayInputStream(source)).use { input ->
