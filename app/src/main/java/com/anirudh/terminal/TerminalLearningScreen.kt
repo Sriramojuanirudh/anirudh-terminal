@@ -328,9 +328,6 @@ internal fun TerminalLearningScreen(
                  Text("A five-question review from modules you have already passed.", color = Color.White, style = MaterialTheme.typography.titleMedium)
                  Text("A fresh set is selected each Monday. Your score is saved locally with your learning progress.", color = Color(0xFFC8CFD9), fontSize = 11.sp)
                  when {
-                     weeklyCheckpointError != null -> {
-                         Text(weeklyCheckpointError ?: "Weekly checkpoint history is unavailable.", color = Color(0xFFFF9B8F), fontSize = 11.sp)
-                     }
                      weeklyResult != null -> {
                          Text(
                              "THIS WEEK: \${weeklyResult.score}/5 \${if (weeklyResult.score >= 4) "• STRONG MASTERY" else "• REVIEW RECOMMENDED"}",
@@ -338,6 +335,9 @@ internal fun TerminalLearningScreen(
                              style = MaterialTheme.typography.titleMedium
                          )
                          Text("Your next checkpoint unlocks on Monday. Keep practising the modules you found difficult.", color = Color(0xFFC8CFD9), fontSize = 11.sp)
+                     }
+                     weeklyCheckpointError != null && !weeklyStarted -> {
+                         Text(weeklyCheckpointError ?: "Weekly checkpoint history is unavailable.", color = Color(0xFFFF9B8F), fontSize = 11.sp)
                      }
                      weeklyCandidates.size < 5 -> {
                          Text(
@@ -355,10 +355,14 @@ internal fun TerminalLearningScreen(
                                  weeklyCorrectCount = 0
                                  weeklyCheckpointError = null
                              },
+                             enabled = weeklyCheckpointError == null,
                              modifier = Modifier.fillMaxWidth()
                          ) { Text("START WEEKLY CHECKPOINT") }
                      }
                      else -> {
+                         weeklyCheckpointError?.let {
+                             Text(it, color = Color(0xFFFF9B8F), fontSize = 11.sp)
+                         }
                          val question = weeklyQuestions.getOrNull(weeklyIndex)
                          if (question != null) {
                              Text("QUESTION \${weeklyIndex + 1} OF \${weeklyQuestions.size}", color = Color(0xFFFFD779), fontSize = 10.sp)
