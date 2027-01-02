@@ -154,8 +154,12 @@ internal fun MotionOutputStudio(
         }
         loaded.onSuccess {
             source = it
-            previewSource = it
-            status = "Loaded $filePath • local preview only"
+            val rendered = runCatching { MotionRendererRegistry.render(filePath, it) }
+            rendered.onSuccess { previewSource = it }
+                .onFailure { status = it.message ?: "No renderer is available for this file." }
+            if (rendered.isSuccess) {
+                status = "Loaded $filePath • ${MotionRendererRegistry.resolve(filePath)?.displayName} • local preview only"
+            }
         }.onFailure {
             status = it.message ?: "Could not load the motion file."
         }
