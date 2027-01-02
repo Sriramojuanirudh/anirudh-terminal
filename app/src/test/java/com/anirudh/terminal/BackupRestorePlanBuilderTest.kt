@@ -36,7 +36,7 @@ class BackupRestorePlanBuilderTest {
     }
 
     @Test
-    fun leavesTargetsAbsentFromBackupOutOfRestorePlan() {
+    fun leavesTopLevelTargetsAbsentFromBackupOutOfRestorePlan() {
         val root = Files.createTempDirectory("backup-restore-merge").toFile()
         val stage = File(root, "stage").apply { mkdirs() }
         val appFiles = File(root, "app-files").apply { mkdirs() }
