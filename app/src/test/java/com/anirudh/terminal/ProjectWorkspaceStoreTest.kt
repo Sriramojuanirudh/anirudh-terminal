@@ -74,6 +74,31 @@ class ProjectWorkspaceStoreTest {
     }
 
     @Test
+    fun refusesOversizedWriteAndPreservesExistingContent() {
+        store.createProject("bounded")
+        store.createFile("bounded", "notes.txt")
+        store.writeText("bounded", "notes.txt", "original")
+
+        val oversized = "x".repeat(1024 * 1024 + 1)
+        assertThrows(IOException::class.java) {
+            store.writeText("bounded", "notes.txt", oversized)
+        }
+
+        assertEquals("original", store.readText("bounded", "notes.txt"))
+    }
+
+    @Test
+    fun refusesToReadOversizedTextFile() {
+        store.createProject("bounded")
+        val file = store.createFile("bounded", "large.txt")
+        Files.write(file.toPath(), ByteArray(1024 * 1024 + 1) { 'x'.code.toByte() })
+
+        assertThrows(IOException::class.java) {
+            store.readText("bounded", "large.txt")
+        }
+    }
+
+    @Test
     fun refusesToOverwriteAnExistingFileDuringCreate() {
         store.createProject("demo")
         store.createFile("demo", "main.txt")
