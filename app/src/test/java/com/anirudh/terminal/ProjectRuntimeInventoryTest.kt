@@ -39,7 +39,7 @@ class ProjectRuntimeInventoryTest {
         val unavailable = "/path" + ProjectRuntimeInventory.MAX_PATH_ENTRIES + "/node"
         val result = ProjectRuntimeInventory.scan(
             directories.joinToString(File.pathSeparator)
-        ) { it.path != unavailable }
+        ) { it.path == unavailable }
         assertFalse(result.single { it.tool == ProjectRuntimeTool.NODE }.isAvailable)
     }
 }
