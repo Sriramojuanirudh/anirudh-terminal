@@ -5,6 +5,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.graphics.Typeface
+import android.view.Choreographer
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -58,7 +59,11 @@ internal class TermuxTerminalViewModel(application: Application) : AndroidViewMo
     private var terminalView: TerminalView? = null
     @Volatile private var shuttingDown = false
     @Volatile private var terminalVisible = true
-    private val screenUpdatePending = AtomicBoolean(false)
+    private val refreshGate = TerminalRefreshGate()
+    private val terminalFrameCallback = Choreographer.FrameCallback {
+        refreshGate.onFrame()
+        if (!shuttingDown && terminalVisible) terminalView?.onScreenUpdated()
+    }
     private val connectedNotified = AtomicBoolean(false)
     private val recoveryGuard = TerminalSessionRecoveryGuard()
 
@@ -67,23 +72,39 @@ internal class TermuxTerminalViewModel(application: Application) : AndroidViewMo
         if (visible) scheduleTerminalRefresh()
     }
 
+    /**
+     * TerminalSession may report several buffer changes before the next display frame.
+     * Keep the emulator buffer updates synchronous in the library, but request at most
+     * one TerminalView refresh per frame so bursts do not queue redundant redraws.
+     */
     private fun scheduleTerminalRefresh() {
-        if (!terminalVisible || !screenUpdatePending.compareAndSet(false, true)) return
-        mainHandler.post {
-            screenUpdatePending.set(false)
-            if (!shuttingDown) terminalView?.onScreenUpdated()
+        if (!terminalVisible || shuttingDown || !refreshGate.trySchedule()) return
+        val requestFrame = {
+            if (shuttingDown) {
+                refreshGate.cancel()
+            } else {
+                Choreographer.getInstance().postFrameCallback(terminalFrameCallback)
+            }
         }
+        // Session callbacks can arrive off-main. The atomic gate ensures only one
+        // main-queue hop is pending for a burst of output.
+        if (Looper.myLooper() == Looper.getMainLooper()) requestFrame()
+        else mainHandler.post { requestFrame() }
     }
 
     private val sessionClient = object : TerminalSessionClient {
         override fun onTextChanged(changedSession: TerminalSession) {
-            mainHandler.post {
-                if (shuttingDown || !recoveryGuard.isCurrentSession(session, changedSession)) return@post
-                if (changedSession.getPid() > 0 && connectedNotified.compareAndSet(false, true)) {
-                    status = "CONNECTED"
+            if (shuttingDown || !recoveryGuard.isCurrentSession(session, changedSession)) return
+            if (changedSession.getPid() > 0 && connectedNotified.compareAndSet(false, true)) {
+                // Publish the one-time connection state change on main, not every output chunk.
+                mainHandler.post {
+                    if (!shuttingDown && recoveryGuard.isCurrentSession(session, changedSession)) {
+                        status = "CONNECTED"
+                    }
                 }
-                scheduleTerminalRefresh()
             }
+            // The atomic frame gate coalesces output bursts before they enter the main queue.
+            scheduleTerminalRefresh()
         }
         override fun onTitleChanged(changedSession: TerminalSession) {
             val newTitle = changedSession.getTitle() ?: "ANIRUDH TERMINAL"
@@ -119,8 +140,12 @@ internal class TermuxTerminalViewModel(application: Application) : AndroidViewMo
             }
         }
         override fun onBell(session: TerminalSession) = Unit
-        override fun onColorsChanged(session: TerminalSession) {
-            scheduleTerminalRefresh()
+        override fun onColorsChanged(changedSession: TerminalSession) {
+            mainHandler.post {
+                if (!shuttingDown && recoveryGuard.isCurrentSession(session, changedSession)) {
+                    scheduleTerminalRefresh()
+                }
+            }
         }
         override fun onTerminalCursorStateChange(state: Boolean) {
             mainHandler.post { terminalView?.setTerminalCursorBlinkerState(state, true) }
@@ -282,6 +307,8 @@ internal class TermuxTerminalViewModel(application: Application) : AndroidViewMo
 
     override fun onCleared() {
         shuttingDown = true
+        Choreographer.getInstance().removeFrameCallback(terminalFrameCallback)
+        refreshGate.cancel()
         val activeSession = session
         session = null
         if (activeSession != null && activeSession.getPid() > 0 && activeSession.isRunning()) {
