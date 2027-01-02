@@ -206,6 +206,14 @@ class BackupArchiveVerifierTest {
         }
     }
 
+    @Test
+    fun rejectsNestedLearningPreferencePath() {
+        val archive = createArchive("Learning/terminal_learning_profile123/nested.xml", "<map/>")
+        assertThrows(IOException::class.java) {
+            BackupArchiveVerifier.verify(ByteArrayInputStream(archive))
+        }
+    }
+
     private fun replaceZipEntry(source: ByteArray, oldPath: String, newPath: String): ByteArray {
         val output = ByteArrayOutputStream()
         java.util.zip.ZipInputStream(ByteArrayInputStream(source)).use { input ->
