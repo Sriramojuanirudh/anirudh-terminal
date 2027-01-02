@@ -15,6 +15,8 @@ import org.xmlpull.v1.XmlPullParserException
  */
 internal object SharedPreferencesRestoreCodec {
     private const val MAX_XML_BYTES = 2 * 1024 * 1024
+    private const val MAX_ENTRIES = 10_000
+    private const val MAX_SET_ITEMS = 10_000
     private val PROFILE_SUFFIX = Regex("[A-Za-z0-9_-]{1,64}")
 
     fun isRestorablePreferenceName(name: String): Boolean =
@@ -36,7 +38,10 @@ internal object SharedPreferencesRestoreCodec {
             parser.nextTag()
             parser.require(XmlPullParser.START_TAG, null, "map")
 
+            var entryCount = 0
             while (parser.nextTag() == XmlPullParser.START_TAG) {
+                entryCount++
+                if (entryCount > MAX_ENTRIES) throw IOException("SharedPreferences XML contains too many entries.")
                 val key = parser.getAttributeValue(null, "name")
                     ?: throw IOException("SharedPreferences entry is missing its name.")
                 if (key.isBlank() || values.containsKey(key)) {
@@ -127,7 +132,10 @@ internal object SharedPreferencesRestoreCodec {
 
     private fun readStringSet(parser: XmlPullParser): Set<String> {
         val values = linkedSetOf<String>()
+        var itemCount = 0
         while (parser.nextTag() == XmlPullParser.START_TAG) {
+            itemCount++
+            if (itemCount > MAX_SET_ITEMS) throw IOException("SharedPreferences string set contains too many items.")
             if (parser.name != "string") {
                 throw IOException("SharedPreferences string sets may contain only string values.")
             }
