@@ -25,9 +25,11 @@ class TerminalOutputBurstRegressionTest {
     fun rapidOutputBurstPreservesBeginningAndEndOfTranscript() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val shellReady = CountDownLatch(1)
+        val readyOutput = CountDownLatch(1)
         val outputReady = CountDownLatch(1)
         val processExited = CountDownLatch(1)
         val transcript = AtomicReference("")
+        val readyMarker = "ANIRUDH_SHELL_READY"
         val finalMarker = "ANIRUDH_BURST_080"
 
         val client = object : TerminalSessionClient {
@@ -35,6 +37,7 @@ class TerminalOutputBurstRegressionTest {
                 val current = changedSession.getEmulator()?.getScreen()?.getTranscriptText().orEmpty()
                 transcript.set(current)
                 if (current.isNotBlank()) shellReady.countDown()
+                if (current.contains(readyMarker)) readyOutput.countDown()
                 if (current.contains(finalMarker)) outputReady.countDown()
             }
 
@@ -83,23 +86,31 @@ class TerminalOutputBurstRegressionTest {
                 shellReady.await(15, TimeUnit.SECONDS)
             )
 
-            // Disable echo so the submitted command cannot satisfy output checks.
+            // Disable echo and wait for a real shell-generated marker before the burst.
             val noEcho = "stty -echo\n".toByteArray(StandardCharsets.UTF_8)
             session.write(noEcho, 0, noEcho.size)
             SystemClock.sleep(150)
 
-            val command = "i=1; while [ \"\$i\" -le 80 ]; do printf 'ANIRUDH_BURST_%03d\\n' \"\$i\"; i=\$((i + 1)); done\n"
+            val readyCommand = "printf 'ANIRUDH_SHELL_READY\\n'\n".toByteArray(StandardCharsets.UTF_8)
+            session.write(readyCommand, 0, readyCommand.size)
+            assertTrue(
+                "Shell did not execute the readiness command; transcript=${transcript.get()}",
+                readyOutput.await(10, TimeUnit.SECONDS)
+            )
+
+            val format = (1..80).joinToString(separator = "") { "ANIRUDH_BURST_%03d\\n".format(it) }
+            val command = "printf '$format'\n"
             val bytes = command.toByteArray(StandardCharsets.UTF_8)
             session.write(bytes, 0, bytes.size)
 
             assertTrue(
-                "Output burst did not complete",
+                "Output burst did not complete; transcript=${transcript.get()}; running=${session.isRunning()}",
                 outputReady.await(20, TimeUnit.SECONDS)
             )
 
             val result = transcript.get()
-            assertTrue("First burst marker missing", result.contains("ANIRUDH_BURST_001"))
-            assertTrue("Final burst marker missing", result.contains(finalMarker))
+            assertTrue("First burst marker missing; transcript=${result}", result.contains("ANIRUDH_BURST_001"))
+            assertTrue("Final burst marker missing; transcript=${result}", result.contains(finalMarker))
         } finally {
             if (session.getPid() > 0 && session.isRunning()) {
                 session.finishIfRunning()
