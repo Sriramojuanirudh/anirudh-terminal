@@ -37,13 +37,14 @@ internal object ProjectBuildCommandPlanner {
     fun plan(
         profile: ProjectBuildProfile,
         task: ProjectBuildTask,
-        availableFiles: Collection<String>
+        availableFiles: Collection<String>,
+        availableScripts: Set<String> = emptySet()
     ): ProjectBuildCommandPlan? {
         val files = availableFiles.map { it.replace('\\', '/').trimStart('/').lowercase() }.toSet()
         return when (profile.id) {
             "android-gradle" -> gradlePlan(profile.id, task, files, android = true)
             "gradle-jvm" -> gradlePlan(profile.id, task, files, android = false)
-            "node" -> nodePlan(task, files)
+            "node" -> nodePlan(task, files, availableScripts)
             "python" -> pythonPlan(task, files)
             else -> null
         }
@@ -82,9 +83,12 @@ internal object ProjectBuildCommandPlanner {
 
     private fun nodePlan(
         task: ProjectBuildTask,
-        files: Set<String>
+        files: Set<String>,
+        availableScripts: Set<String>
     ): ProjectBuildCommandPlan? {
         if ("package.json" !in files) return null
+        val scriptName = if (task == ProjectBuildTask.TEST) "test" else "build"
+        if (scriptName !in availableScripts) return null
         // npm scripts are arbitrary project code. The planner labels this explicitly;
         // it never installs packages and never selects a script without user review.
         val lockfiles = listOf("package-lock.json", "pnpm-lock.yaml", "yarn.lock").filter { it in files }
