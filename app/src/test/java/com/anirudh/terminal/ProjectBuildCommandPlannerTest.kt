@@ -35,7 +35,8 @@ class ProjectBuildCommandPlannerTest {
     @Test fun nodePrefersLockfileManagerAndNeverAddsInstall() {
         val plan = ProjectBuildCommandPlanner.plan(
             profile("node"), ProjectBuildTask.TEST,
-            listOf("package.json", "pnpm-lock.yaml")
+            listOf("package.json", "pnpm-lock.yaml"),
+            availableScripts = setOf("test", "build")
         )
 
         assertEquals(listOf("pnpm"), plan?.executableCandidates)
@@ -44,11 +45,22 @@ class ProjectBuildCommandPlannerTest {
         assertFalse(plan?.arguments?.any { it == "install" } == true)
     }
 
+    @Test fun nodeTaskMustExistInPackageScripts() {
+        assertNull(
+            ProjectBuildCommandPlanner.plan(
+                profile("node"), ProjectBuildTask.TEST,
+                listOf("package.json"),
+                availableScripts = setOf("build")
+            )
+        )
+    }
+
     @Test fun conflictingNodeLockfilesRequireManualResolution() {
         assertNull(
             ProjectBuildCommandPlanner.plan(
                 profile("node"), ProjectBuildTask.TEST,
-                listOf("package.json", "package-lock.json", "pnpm-lock.yaml")
+                listOf("package.json", "package-lock.json", "pnpm-lock.yaml"),
+                availableScripts = setOf("test")
             )
         )
     }
