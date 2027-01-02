@@ -77,6 +77,64 @@ class InterfacePackImporterTest {
         assertFalse(outside.exists())
     }
 
+    @Test fun rejectsMissingOrUnexpectedAssetHashEntries() {
+        val root = temporaryFolder.newFolder("packs")
+        val missing = manifest().copy(assetSha256 = emptyMap())
+        val extra = manifest().copy(
+            assetSha256 = mapOf(
+                "scene/main.glb" to sceneHash,
+                "textures/unused.webp" to "a".repeat(64)
+            )
+        )
+
+        val missingResult = InterfacePackImporter.import(
+            archive().inputStream(), root, 2
+        ) { missing }
+        val extraResult = InterfacePackImporter.import(
+            archive().inputStream(), root, 2
+        ) { extra }
+
+        assertTrue(missingResult is InterfacePackImportResult.Failure)
+        assertTrue(extraResult is InterfacePackImportResult.Failure)
+        assertFalse(File(root, "studio.midnight/1.0.0").exists())
+        assertTrue(root.listFiles().orEmpty().none { it.name.startsWith(".staging-") })
+    }
+
+    @Test fun rejectsMalformedSha256AndCleansStagingDirectory() {
+        val root = temporaryFolder.newFolder("packs")
+        val invalid = manifest("not-a-sha256-digest")
+
+        val result = InterfacePackImporter.import(
+            archive().inputStream(), root, 2
+        ) { invalid }
+
+        assertTrue(result is InterfacePackImportResult.Failure)
+        assertFalse(File(root, "studio.midnight/1.0.0").exists())
+        assertTrue(root.listFiles().orEmpty().none { it.name.startsWith(".staging-") })
+    }
+
+    @Test fun rejectsManifestLargerThanLimitBeforeDecoding() {
+        val root = temporaryFolder.newFolder("packs")
+        val output = ByteArrayOutputStream()
+        ZipOutputStream(output).use { zip ->
+            zip.putNextEntry(ZipEntry("manifest.json"))
+            zip.write(ByteArray(InterfacePackImporter.MAX_MANIFEST_BYTES + 1) { 'x'.code.toByte() })
+            zip.closeEntry()
+        }
+        var decoderCalled = false
+
+        val result = InterfacePackImporter.import(
+            output.toByteArray().inputStream(), root, 2
+        ) {
+            decoderCalled = true
+            manifest()
+        }
+
+        assertTrue(result is InterfacePackImportResult.Failure)
+        assertFalse(decoderCalled)
+        assertTrue(root.listFiles().orEmpty().none { it.name.startsWith(".staging-") })
+    }
+
     @Test fun refusesToOverwriteAnInstalledVersion() {
         val root = temporaryFolder.newFolder("packs")
         val first = InterfacePackImporter.import(archive().inputStream(), root, 2) { manifest() }
