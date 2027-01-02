@@ -79,24 +79,21 @@ class TerminalOutputBurstRegressionTest {
         try {
             assertTrue("Shell process did not start", session.getPid() > 0)
             assertTrue(
-                "Interactive shell did not become ready; transcript=${transcript.get()}",
+                "Interactive shell did not become ready",
                 shellReady.await(15, TimeUnit.SECONDS)
             )
 
             // Disable echo so the submitted command cannot satisfy output checks.
-            val noEcho = "stty -echo\\n".toByteArray(StandardCharsets.UTF_8)
+            val noEcho = "stty -echo\n".toByteArray(StandardCharsets.UTF_8)
             session.write(noEcho, 0, noEcho.size)
             SystemClock.sleep(150)
 
-            val command = buildString {
-                append("i=1; while [ \"\\$i\" -le 80 ]; do printf 'ANIRUDH_BURST_%03d\\\\n' \"\\$i\"; i=$((i + 1)); done")
-                append('\\n')
-            }
+            val command = "i=1; while [ \"\$i\" -le 80 ]; do printf 'ANIRUDH_BURST_%03d\\n' \"\$i\"; i=\$((i + 1)); done\n"
             val bytes = command.toByteArray(StandardCharsets.UTF_8)
             session.write(bytes, 0, bytes.size)
 
             assertTrue(
-                "Output burst did not complete; transcript=${transcript.get()}",
+                "Output burst did not complete",
                 outputReady.await(20, TimeUnit.SECONDS)
             )
 
