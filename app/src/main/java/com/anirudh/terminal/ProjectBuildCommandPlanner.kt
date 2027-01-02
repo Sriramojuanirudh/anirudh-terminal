@@ -25,9 +25,9 @@ internal data class ProjectBuildCommandPlan(
 ) {
     init {
         require(executableCandidates.isNotEmpty())
-        require(executableCandidates.all { it.isNotBlank() && '/' !in it && '\\\\' !in it })
+        require(executableCandidates.all { it.isNotBlank() && '/' !in it && '\\' !in it })
         require(arguments.isNotEmpty())
-        require(arguments.none { it.contains('\\u0000') })
+        require(arguments.none { it.contains('\u0000') })
         require(workingDirectory.isSafeRelativeDirectory())
     }
 }
@@ -38,7 +38,7 @@ internal object ProjectBuildCommandPlanner {
         task: ProjectBuildTask,
         availableFiles: Collection<String>
     ): ProjectBuildCommandPlan? {
-        val files = availableFiles.map { it.replace('\\\\', '/').trimStart('/').lowercase() }.toSet()
+        val files = availableFiles.map { it.replace('\\', '/').trimStart('/').lowercase() }.toSet()
         return when (profile.id) {
             "android-gradle" -> gradlePlan(profile.id, task, files, android = true)
             "gradle-jvm" -> gradlePlan(profile.id, task, files, android = false)
@@ -137,7 +137,7 @@ internal object ProjectBuildCommandPlanner {
 /** Reject absolute paths, traversal, empty segments and platform-specific separators. */
 private fun String.isSafeRelativeDirectory(): Boolean {
     if (isEmpty()) return true
-    if (startsWith('/') || startsWith('\\\\') || contains(':') || contains('\\u0000')) return false
-    val normalized = replace('\\\\', '/')
+    if (startsWith('/') || startsWith('\\') || contains(':') || contains('\u0000')) return false
+    val normalized = replace('\\', '/')
     return normalized.split('/').all { it.isNotEmpty() && it != "." && it != ".." }
 }
