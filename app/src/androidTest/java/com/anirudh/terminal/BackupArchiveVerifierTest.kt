@@ -3,6 +3,7 @@ package com.anirudh.terminal
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.IOException
+import java.io.File
 import java.security.MessageDigest
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
@@ -10,6 +11,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class BackupArchiveVerifierTest {
@@ -68,6 +71,38 @@ class BackupArchiveVerifierTest {
         assertThrows(IOException::class.java) {
             BackupArchiveVerifier.verify(ByteArrayInputStream(bytes.toByteArray()))
         }
+    }
+
+    @Test
+    fun stagesVerifiedFilesOnlyInsidePrivateDestination() {
+        val context = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
+        val stage = File(context.cacheDir, "backup-stage-${System.nanoTime()}")
+
+        val result = BackupArchiveVerifier.verifyAndStage(
+            ByteArrayInputStream(createArchive("Projects/readme.txt", "staged safely")),
+            stage
+        )
+
+        assertEquals(1, result.verifiedFiles)
+        assertTrue(File(stage, "projects/readme.txt").readText() == "staged safely")
+        stage.deleteRecursively()
+    }
+
+    @Test
+    fun removesPartialStagingWhenArchiveIntegrityFails() {
+        val context = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
+        val stage = File(context.cacheDir, "backup-stage-invalid-${System.nanoTime()}")
+
+        assertThrows(IOException::class.java) {
+            BackupArchiveVerifier.verifyAndStage(
+                ByteArrayInputStream(
+                    createArchive("Projects/readme.txt", "tampered", manifestContent = "original")
+                ),
+                stage
+            )
+        }
+
+        assertFalse(stage.exists())
     }
 
     @Test
