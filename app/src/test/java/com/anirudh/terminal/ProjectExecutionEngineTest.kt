@@ -12,6 +12,7 @@ class ProjectExecutionEngineTest {
         override val isAvailable: Boolean = true,
         override val supportsProcessIsolation: Boolean = true,
         override val supportsNetworkIsolation: Boolean = true,
+        override val supportsFilesystemIsolation: Boolean = true,
         private val result: ProjectBackendResult = ProjectBackendResult(0, "Completed")
     ) : ProjectExecutionSandbox {
         var received: ProjectExecutionSpec? = null
@@ -107,6 +108,14 @@ class ProjectExecutionEngineTest {
         assertNull(sandbox.received)
     }
 
+    @Test fun rejectsSandboxWithoutFilesystemIsolation() = runBlocking {
+        val f = fixture()
+        val sandbox = FakeSandbox(supportsFilesystemIsolation = false)
+        val result = ProjectExecutionEngine(f.root, sandbox)
+            .execute(f.project, f.plan, f.executable, ProjectExecutionApproval.approve(f.plan, f.executable, false))
+        assertEquals(ProjectExecutionStatus.UNAVAILABLE, result.status)
+    }
+
     @Test fun rejectsSandboxWithoutNetworkIsolation() = runBlocking {
         val f = fixture()
         val sandbox = FakeSandbox(supportsNetworkIsolation = false)
@@ -150,6 +159,7 @@ class ProjectExecutionEngineTest {
             override val isAvailable = true
             override val supportsProcessIsolation = true
             override val supportsNetworkIsolation = true
+            override val supportsFilesystemIsolation = true
             override suspend fun execute(spec: ProjectExecutionSpec, onOutput: (String) -> Unit): ProjectBackendResult {
                 delay(5_000)
                 return ProjectBackendResult(0, "too late")
