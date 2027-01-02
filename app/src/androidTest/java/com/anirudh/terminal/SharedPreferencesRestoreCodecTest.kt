@@ -71,6 +71,38 @@ class SharedPreferencesRestoreCodecTest {
     }
 
     @Test
+    fun rejectsTooManyPreferenceEntries() {
+        val xml = buildString {
+            append("<map>")
+            repeat(10_001) { index ->
+                append("<string name=\"key")
+                append(index)
+                append("\">v</string>")
+            }
+            append("</map>")
+        }
+        assertThrows(IOException::class.java) {
+            SharedPreferencesRestoreCodec.decode(ByteArrayInputStream(xml.toByteArray()))
+        }
+    }
+
+    @Test
+    fun rejectsTooManyStringSetItems() {
+        val xml = buildString {
+            append("<map><set name=\"values\">")
+            repeat(10_001) { index ->
+                append("<string>")
+                append(index)
+                append("</string>")
+            }
+            append("</set></map>")
+        }
+        assertThrows(IOException::class.java) {
+            SharedPreferencesRestoreCodec.decode(ByteArrayInputStream(xml.toByteArray()))
+        }
+    }
+
+    @Test
     fun onlyAllowsKnownAppPreferenceFiles() {
         assertTrue(SharedPreferencesRestoreCodec.isRestorablePreferenceName("terminal_preferences"))
         assertTrue(SharedPreferencesRestoreCodec.isRestorablePreferenceName("terminal_learning_profile-123"))
