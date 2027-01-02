@@ -3,8 +3,6 @@ package com.anirudh.terminal
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.tryLock
-import kotlinx.coroutines.sync.unlock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import java.io.File
@@ -168,13 +166,13 @@ internal class ProjectExecutionEngine(
                     output.value(),
                     backendResult.summary.take(MAX_SUMMARY_CHARS)
                 )
-            } catch (cancelled: CancellationException) {
-                throw cancelled
             } catch (_: kotlinx.coroutines.TimeoutCancellationException) {
                 ProjectExecutionResult(
                     id, ProjectExecutionStatus.TIMED_OUT, null, output.value(),
                     "Execution exceeded the configured time limit and was cancelled."
                 )
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (error: Exception) {
                 ProjectExecutionResult(
                     id, ProjectExecutionStatus.FAILED, null, output.value(),
