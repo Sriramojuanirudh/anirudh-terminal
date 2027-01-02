@@ -66,7 +66,18 @@ class ProjectExecutionEngineTest {
         val f = fixture()
         val other = f.plan.copy(arguments = listOf("clean"))
         val result = ProjectExecutionEngine(f.root, FakeSandbox())
-            .execute(f.project, f.plan, f.executable, ProjectExecutionApproval.approve(other, false))
+            .execute(f.project, f.plan, f.executable, ProjectExecutionApproval.approve(other, f.executable, false))
+        assertEquals(ProjectExecutionStatus.REJECTED, result.status)
+    }
+
+    @Test fun rejectsApprovalBoundToDifferentExecutablePath() = runBlocking {
+        val f = fixture()
+        val alternate = File(f.project, "alternate").apply { writeText("x"); setExecutable(true) }
+        val result = ProjectExecutionEngine(f.root, FakeSandbox())
+            .execute(
+                f.project, f.plan, f.executable,
+                ProjectExecutionApproval.approve(f.plan, alternate, false)
+            )
         assertEquals(ProjectExecutionStatus.REJECTED, result.status)
     }
 
@@ -75,7 +86,7 @@ class ProjectExecutionEngineTest {
         val outside = Files.createTempDirectory("outside-project").toFile()
         val executable = File(outside, "gradlew").apply { writeText("x"); setExecutable(true) }
         val result = ProjectExecutionEngine(f.root, FakeSandbox())
-            .execute(outside, f.plan, executable, ProjectExecutionApproval.approve(f.plan, false))
+            .execute(outside, f.plan, executable, ProjectExecutionApproval.approve(f.plan, executable, false))
         assertEquals(ProjectExecutionStatus.REJECTED, result.status)
     }
 
@@ -83,7 +94,7 @@ class ProjectExecutionEngineTest {
         val f = fixture()
         val outside = Files.createTempFile("fake-gradle", ".sh").toFile().apply { setExecutable(true) }
         val result = ProjectExecutionEngine(f.root, FakeSandbox())
-            .execute(f.project, f.plan, outside, ProjectExecutionApproval.approve(f.plan, false))
+            .execute(f.project, f.plan, outside, ProjectExecutionApproval.approve(f.plan, executable, false))
         assertEquals(ProjectExecutionStatus.REJECTED, result.status)
     }
 
@@ -91,7 +102,7 @@ class ProjectExecutionEngineTest {
         val f = fixture()
         val sandbox = FakeSandbox(isAvailable = false)
         val result = ProjectExecutionEngine(f.root, sandbox)
-            .execute(f.project, f.plan, f.executable, ProjectExecutionApproval.approve(f.plan, false))
+            .execute(f.project, f.plan, f.executable, ProjectExecutionApproval.approve(f.plan, executable, false))
         assertEquals(ProjectExecutionStatus.UNAVAILABLE, result.status)
         assertNull(sandbox.received)
     }
@@ -100,7 +111,7 @@ class ProjectExecutionEngineTest {
         val f = fixture()
         val sandbox = FakeSandbox(supportsNetworkIsolation = false)
         val result = ProjectExecutionEngine(f.root, sandbox)
-            .execute(f.project, f.plan, f.executable, ProjectExecutionApproval.approve(f.plan, false))
+            .execute(f.project, f.plan, f.executable, ProjectExecutionApproval.approve(f.plan, executable, false))
         assertEquals(ProjectExecutionStatus.UNAVAILABLE, result.status)
     }
 
@@ -108,7 +119,7 @@ class ProjectExecutionEngineTest {
         val f = fixture()
         val sandbox = FakeSandbox()
         val result = ProjectExecutionEngine(f.root, sandbox)
-            .execute(f.project, f.plan, f.executable, ProjectExecutionApproval.approve(f.plan, false))
+            .execute(f.project, f.plan, f.executable, ProjectExecutionApproval.approve(f.plan, executable, false))
         assertEquals(ProjectExecutionStatus.SUCCEEDED, result.status)
         assertEquals(f.plan.arguments, sandbox.received?.arguments)
         assertEquals(ProjectNetworkPolicy.DENY, sandbox.received?.networkPolicy)
@@ -119,7 +130,7 @@ class ProjectExecutionEngineTest {
         val f = fixture()
         val result = ProjectExecutionEngine(
             f.root, FakeSandbox(result = ProjectBackendResult(17, "Build failed"))
-        ).execute(f.project, f.plan, f.executable, ProjectExecutionApproval.approve(f.plan, true))
+        ).execute(f.project, f.plan, f.executable, ProjectExecutionApproval.approve(f.plan, f.executable, true))
         assertEquals(ProjectExecutionStatus.FAILED, result.status)
         assertEquals(17, result.exitCode)
     }
@@ -128,7 +139,7 @@ class ProjectExecutionEngineTest {
         val f = fixture()
         val sandbox = FakeSandbox().apply { outputText = "x".repeat(500) }
         val result = ProjectExecutionEngine(f.root, sandbox, maxOutputChars = 64)
-            .execute(f.project, f.plan, f.executable, ProjectExecutionApproval.approve(f.plan, false))
+            .execute(f.project, f.plan, f.executable, ProjectExecutionApproval.approve(f.plan, executable, false))
         assertTrue(result.output.startsWith("x".repeat(64)))
         assertTrue(result.output.contains("[output truncated]"))
     }
@@ -145,7 +156,7 @@ class ProjectExecutionEngineTest {
             }
         }
         val result = ProjectExecutionEngine(f.root, sandbox, timeoutMillis = 1_000)
-            .execute(f.project, f.plan, f.executable, ProjectExecutionApproval.approve(f.plan, false))
+            .execute(f.project, f.plan, f.executable, ProjectExecutionApproval.approve(f.plan, executable, false))
         assertEquals(ProjectExecutionStatus.TIMED_OUT, result.status)
     }
 }
