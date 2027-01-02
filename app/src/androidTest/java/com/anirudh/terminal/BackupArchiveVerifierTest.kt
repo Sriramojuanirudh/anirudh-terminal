@@ -47,6 +47,31 @@ class BackupArchiveVerifierTest {
     }
 
     @Test
+    fun rejectsManifestThatListsMissingArchiveEntry() {
+        val archive = createArchive("Projects/actual.txt", "actual")
+        val changedManifest = createArchive("Projects/missing.txt", "missing")
+        // The helper creates a self-consistent archive; this assertion covers a different path
+        // being present than the expected manifest path by replacing the ZIP data entry.
+        val altered = replaceZipEntry(archive, "Projects/actual.txt", "Projects/other.txt")
+        assertThrows(IOException::class.java) {
+            BackupArchiveVerifier.verify(ByteArrayInputStream(altered))
+        }
+    }
+
+    @Test
+    fun rejectsUnexpectedArchiveRoot() {
+        val bytes = ByteArrayOutputStream()
+        ZipOutputStream(bytes).use { zip ->
+            zip.putNextEntry(ZipEntry("Unexpected/file.txt"))
+            zip.write("no".toByteArray())
+            zip.closeEntry()
+        }
+        assertThrows(IOException::class.java) {
+            BackupArchiveVerifier.verify(ByteArrayInputStream(bytes.toByteArray()))
+        }
+    }
+
+    @Test
     fun rejectsArchiveWithoutManifest() {
         val bytes = ByteArrayOutputStream()
         ZipOutputStream(bytes).use { }
@@ -54,6 +79,21 @@ class BackupArchiveVerifierTest {
         assertThrows(IOException::class.java) {
             BackupArchiveVerifier.verify(ByteArrayInputStream(bytes.toByteArray()))
         }
+    }
+
+    private fun replaceZipEntry(source: ByteArray, oldPath: String, newPath: String): ByteArray {
+        val output = ByteArrayOutputStream()
+        java.util.zip.ZipInputStream(ByteArrayInputStream(source)).use { input ->
+            ZipOutputStream(output).use { zip ->
+                while (true) {
+                    val entry = input.nextEntry ?: break
+                    zip.putNextEntry(ZipEntry(if (entry.name == oldPath) newPath else entry.name))
+                    input.copyTo(zip)
+                    zip.closeEntry()
+                }
+            }
+        }
+        return output.toByteArray()
     }
 
     private fun createArchive(
