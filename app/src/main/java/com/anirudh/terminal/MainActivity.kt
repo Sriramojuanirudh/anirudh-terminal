@@ -145,15 +145,18 @@ class MainActivity : ComponentActivity() {
 private fun TerminalHome(profile: LocalUserProfile, model: TermuxTerminalViewModel = viewModel()) {
     var selectedTab by rememberSaveable { mutableStateOf(0) }
     val tabStateHolder = rememberSaveableStateHolder()
-    // Keep Terminal plus only the two most recently used non-terminal workspaces warm.
-    // Evicted tabs retain rememberSaveable state without keeping their full UI trees in RAM.
+    // Keep Terminal plus a small number of recent workspaces warm without retaining every screen.
     var warmTabs by rememberSaveable { mutableStateOf(listOf(0)) }
-    // Include the destination in the same composition as the tab click; do not wait for an effect.
-    val composedTabs = WorkspaceTabWarmCache.update(warmTabs, selectedTab)
     var agentVisible by rememberSaveable { mutableStateOf(false) }
     var autopilotVisible by rememberSaveable { mutableStateOf(false) }
     var commandGuideVisible by rememberSaveable { mutableStateOf(false) }
     val context = androidx.compose.ui.platform.LocalContext.current
+    val maxWarmTabs = remember(context) {
+        val manager = context.getSystemService(android.content.Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+        if (manager.isLowRamDevice) 1 else 2
+    }
+    // Include the destination in the same composition as the tab click; do not wait for an effect.
+    val composedTabs = WorkspaceTabWarmCache.update(warmTabs, selectedTab, maxWarmTabs)
     val agentPositionPrefs = remember(context) {
         context.getSharedPreferences("anirudh_agent_launcher", android.content.Context.MODE_PRIVATE)
     }
