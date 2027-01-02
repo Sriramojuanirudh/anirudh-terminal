@@ -105,6 +105,7 @@ internal class BackupRestoreTransaction(
                 flushPreference(operation.name)
                 val hadOriginal = target.exists()
                 if (hadOriginal) {
+                    target.inputStream().use { input -> SharedPreferencesRestoreCodec.decode(input) }
                     copyNode(target, File(backupPreferences, "$index.xml"), backupPreferenceBudget, MAX_PREFERENCE_TOTAL_BYTES)
                 }
                 operation.source?.let { source ->
