@@ -10,6 +10,7 @@ import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.UUID
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
@@ -17,6 +18,12 @@ import java.util.zip.ZipOutputStream
  * Creates a user-controlled backup in a folder explicitly selected with Android's
  * Storage Access Framework. The app's private working data remains the source of truth.
  */
+internal data class BackupRestoreStage(
+    val id: String,
+    val verifiedFiles: Int,
+    val totalBytes: Long
+)
+
 internal class StorageBackupManager(private val context: Context) {
     private val preferences = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
 
@@ -34,6 +41,45 @@ internal class StorageBackupManager(private val context: Context) {
     fun folderName(): String? {
         val uri = selectedFolderUri() ?: return null
         return DocumentFile.fromTreeUri(context, uri)?.name
+    }
+
+    fun verifyBackup(uri: Uri): BackupArchiveVerification {
+        val input = context.contentResolver.openInputStream(uri)
+            ?: throw IOException("Could not open the selected backup.")
+        return input.use(BackupArchiveVerifier::verify)
+    }
+
+    fun prepareRestore(uri: Uri): BackupRestoreStage {
+        val stagingParent = File(context.noBackupFilesDir, "restore-staging")
+        if (!stagingParent.exists() && !stagingParent.mkdirs()) {
+            throw IOException("Could not create private restore staging storage.")
+        }
+        stagingParent.listFiles()?.filter { candidate ->
+            candidate.isDirectory && System.currentTimeMillis() - candidate.lastModified() > RESTORE_STAGE_MAX_AGE_MS
+        }?.forEach { expired -> expired.deleteRecursively() }
+        val id = UUID.randomUUID().toString()
+        val stageDirectory = File(stagingParent, id)
+        val input = context.contentResolver.openInputStream(uri)
+            ?: throw IOException("Could not open the selected backup.")
+        return try {
+            val result = input.use { BackupArchiveVerifier.verifyAndStage(it, stageDirectory) }
+            BackupRestoreStage(id, result.verifiedFiles, result.totalBytes)
+        } catch (error: Exception) {
+            stageDirectory.deleteRecursively()
+            throw error
+        }
+    }
+
+    fun discardRestoreStage(id: String) {
+        if (!id.matches(Regex("[0-9a-fA-F-]{36}"))) {
+            throw IOException("Invalid restore staging identifier.")
+        }
+        val parent = File(context.noBackupFilesDir, "restore-staging").canonicalFile
+        val stage = File(parent, id).canonicalFile
+        if (stage.parentFile != parent) throw IOException("Invalid restore staging location.")
+        if (stage.exists() && !stage.deleteRecursively()) {
+            throw IOException("Could not discard staged restore files.")
+        }
     }
 
     fun createBackup(): String {
@@ -94,6 +140,8 @@ internal class StorageBackupManager(private val context: Context) {
         val directory = File(context.applicationInfo.dataDir, "shared_prefs")
         return directory.listFiles()?.filter { file ->
             file.isFile && (
+                file.name.startsWith("terminal_learning_") && file.name.endsWith(".xml") ||
+                file.name == "terminal_learning.xml" ||
                 file.name.startsWith("terminal_assessment_") ||
                 file.name.startsWith("terminal_achievements_") ||
                 file.name.startsWith("terminal_practice_") ||
@@ -126,10 +174,12 @@ internal class StorageBackupManager(private val context: Context) {
             .put("path", archivePath)
             .put("sizeBytes", integrity.sizeBytes)
             .put("sha256", integrity.sha256)
+            .put("executable", file.canExecute())
     }
 
     private companion object {
         const val PREFERENCES = "anirudh_storage"
         const val KEY_TREE_URI = "selected_tree_uri"
+        const val RESTORE_STAGE_MAX_AGE_MS = 24L * 60L * 60L * 1000L
     }
 }
