@@ -3,6 +3,7 @@ package com.anirudh.terminal
 import android.content.Context
 import android.net.Uri
 import androidx.documentfile.provider.DocumentFile
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.IOException
@@ -57,18 +58,25 @@ internal class StorageBackupManager(private val context: Context) {
             output.use { stream ->
                 ZipOutputStream(stream).use { zip ->
                     val filesRoot = context.filesDir
-                    addDirectory(zip, File(filesRoot, "projects"), "Projects")
+                    val fileRecords = mutableListOf<JSONObject>()
+                    fileRecords += addDirectory(zip, File(filesRoot, "projects"), "Projects")
                     listOf(".mkshrc", "bin", ".config", ".local").forEach { name ->
                         val file = File(filesRoot, name)
-                        if (file.isDirectory) addDirectory(zip, file, "Terminal/$name")
-                        else if (file.isFile) addFile(zip, file, "Terminal/$name")
+                        if (file.isDirectory) {
+                            fileRecords += addDirectory(zip, file, "Terminal/$name")
+                        } else if (file.isFile) {
+                            addFile(zip, file, "Terminal/$name")?.let(fileRecords::add)
+                        }
                     }
-                    addLearningPreferences(zip)
+                    fileRecords += addLearningPreferences(zip)
+
                     val manifest = JSONObject()
                         .put("product", "Anirudh Terminal")
                         .put("backupVersion", 1)
                         .put("createdAt", System.currentTimeMillis())
                         .put("contents", listOf("Projects", "Terminal configuration", "Learning progress and achievements"))
+                        .put("files", JSONArray(fileRecords))
+                        .put("integrityAlgorithm", "SHA-256")
                         .put("privacy", "Created locally. No cloud upload. Command history, encrypted profile registry and Android Keystore keys are intentionally excluded. Review project files and shell configuration for secrets before sharing the archive.")
                     zip.putNextEntry(ZipEntry("BACKUP-INFO.json"))
                     zip.write(manifest.toString(2).toByteArray(Charsets.UTF_8))
@@ -82,33 +90,42 @@ internal class StorageBackupManager(private val context: Context) {
         return destination.uri.toString()
     }
 
-    private fun addLearningPreferences(zip: ZipOutputStream) {
+    private fun addLearningPreferences(zip: ZipOutputStream): List<JSONObject> {
         val directory = File(context.applicationInfo.dataDir, "shared_prefs")
-        directory.listFiles()?.filter { file ->
+        return directory.listFiles()?.filter { file ->
             file.isFile && (
                 file.name.startsWith("terminal_assessment_") ||
                 file.name.startsWith("terminal_achievements_") ||
                 file.name.startsWith("terminal_practice_") ||
                 file.name == "terminal_preferences.xml"
             )
-        }?.sortedBy { it.name }?.forEach { file ->
+        }?.sortedBy { it.name }?.mapNotNull { file ->
             addFile(zip, file, "Learning/" + file.name)
-        }
+        } ?: emptyList()
     }
 
-    private fun addDirectory(zip: ZipOutputStream, directory: File, archivePath: String) {
-        if (!directory.isDirectory) return
-        directory.walkTopDown().filter { it.isFile && !java.nio.file.Files.isSymbolicLink(it.toPath()) }.forEach { file ->
-            val relative = directory.toPath().relativize(file.toPath()).toString().replace(File.separatorChar, '/')
-            addFile(zip, file, "$archivePath/$relative")
-        }
+    private fun addDirectory(zip: ZipOutputStream, directory: File, archivePath: String): List<JSONObject> {
+        if (!directory.isDirectory) return emptyList()
+        return directory.walkTopDown()
+            .filter { it.isFile && !java.nio.file.Files.isSymbolicLink(it.toPath()) }
+            .mapNotNull { file ->
+                val relative = directory.toPath().relativize(file.toPath()).toString()
+                    .replace(File.separatorChar, '/')
+                addFile(zip, file, "$archivePath/$relative")
+            }.toList()
     }
 
-    private fun addFile(zip: ZipOutputStream, file: File, archivePath: String) {
-        if (!file.isFile || java.nio.file.Files.isSymbolicLink(file.toPath())) return
+    private fun addFile(zip: ZipOutputStream, file: File, archivePath: String): JSONObject? {
+        if (!file.isFile || java.nio.file.Files.isSymbolicLink(file.toPath())) return null
         zip.putNextEntry(ZipEntry(archivePath))
-        file.inputStream().use { input -> input.copyTo(zip) }
+        val integrity = file.inputStream().use { input ->
+            BackupIntegrity.copyAndDigest(input, zip)
+        }
         zip.closeEntry()
+        return JSONObject()
+            .put("path", archivePath)
+            .put("sizeBytes", integrity.sizeBytes)
+            .put("sha256", integrity.sha256)
     }
 
     private companion object {
