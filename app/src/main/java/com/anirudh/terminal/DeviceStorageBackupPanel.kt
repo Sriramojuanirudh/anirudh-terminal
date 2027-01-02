@@ -42,6 +42,8 @@ internal fun DeviceStorageBackupPanel() {
     val scope = rememberCoroutineScope()
     var folderName by remember { mutableStateOf<String?>(null) }
     var status by rememberSaveable { mutableStateOf("Choose a folder for portable backups on this phone.") }
+    var stagedRestoreId by rememberSaveable { mutableStateOf<String?>(null) }
+    var stagedRestoreSummary by rememberSaveable { mutableStateOf<String?>(null) }
 
     LaunchedEffect(manager) {
         folderName = withContext(Dispatchers.IO) { manager.folderName() }
@@ -56,6 +58,21 @@ internal fun DeviceStorageBackupPanel() {
                         status = "Verified ${result.verifiedFiles} files (${result.totalBytes} bytes). No data was restored or changed."
                     }
                     .onFailure { status = it.message ?: "Backup verification failed." }
+            }
+        }
+    }
+
+    val restorePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            scope.launch {
+                status = "Validating and staging backup privately…"
+                runCatching { withContext(Dispatchers.IO) { manager.prepareRestore(uri) } }
+                    .onSuccess { stage ->
+                        stagedRestoreId = stage.id
+                        stagedRestoreSummary = "Prepared ${stage.verifiedFiles} files (${stage.totalBytes} bytes). Existing app data has not changed."
+                        status = "Restore preparation complete. Final restore confirmation is not enabled yet."
+                    }
+                    .onFailure { status = it.message ?: "Could not prepare this backup." }
             }
         }
     }
@@ -120,6 +137,28 @@ internal fun DeviceStorageBackupPanel() {
                 onClick = { backupPicker.launch(arrayOf("application/zip", "application/octet-stream")) },
                 modifier = Modifier.fillMaxWidth()
             ) { Text("VERIFY EXISTING BACKUP") }
+            OutlinedButton(
+                onClick = { restorePicker.launch(arrayOf("application/zip", "application/octet-stream")) },
+                enabled = stagedRestoreId == null,
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("PREPARE RESTORE (SAFE STAGING)") }
+            stagedRestoreSummary?.let { Text(it, color = StorageGold, fontSize = 10.sp) }
+            stagedRestoreId?.let { stageId ->
+                OutlinedButton(
+                    onClick = {
+                        scope.launch {
+                            runCatching { withContext(Dispatchers.IO) { manager.discardRestoreStage(stageId) } }
+                                .onSuccess {
+                                    stagedRestoreId = null
+                                    stagedRestoreSummary = null
+                                    status = "Staged restore discarded. Existing app data remains unchanged."
+                                }
+                                .onFailure { status = it.message ?: "Could not discard staged restore." }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("DISCARD STAGED RESTORE") }
+            }
             Text(status, color = StorageMuted, fontSize = 10.sp)
         }
     }
