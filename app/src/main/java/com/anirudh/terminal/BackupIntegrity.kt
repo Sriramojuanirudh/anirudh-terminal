@@ -25,8 +25,9 @@ internal object BackupIntegrity {
             totalBytes += count
         }
 
-        val hex = buildString(digest.digest().size * 2) {
-            digest.digest().forEach { byte ->
+        val hashBytes = digest.digest()
+        val hex = buildString(hashBytes.size * 2) {
+            hashBytes.forEach { byte ->
                 val value = byte.toInt() and 0xff
                 append(HEX[value ushr 4])
                 append(HEX[value and 0x0f])
