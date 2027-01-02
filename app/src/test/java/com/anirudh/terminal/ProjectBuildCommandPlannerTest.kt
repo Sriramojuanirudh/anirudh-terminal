@@ -7,7 +7,7 @@ class ProjectBuildCommandPlannerTest {
     @Test fun androidUsesProjectWrapperAndSpecificTasks() {
         val files = listOf("gradlew", "settings.gradle.kts", "app/build.gradle.kts")
         val test = ProjectBuildCommandPlanner.plan("android-gradle", ProjectBuildTask.TEST, files)
-        val build = ProjectBuildCommandPlanner.plan(profile("android-gradle"), ProjectBuildTask.BUILD, files)
+        val build = ProjectBuildCommandPlanner.plan("android-gradle", ProjectBuildTask.BUILD, files)
 
         assertEquals(listOf("./gradlew"), test?.executableCandidates)
         assertEquals(":app:testDebugUnitTest", test?.arguments?.first())
@@ -41,7 +41,7 @@ class ProjectBuildCommandPlannerTest {
     @Test fun nodeTaskMustExistInPackageScripts() {
         assertNull(
             ProjectBuildCommandPlanner.plan(
-                profile("node"), ProjectBuildTask.TEST,
+                "node", ProjectBuildTask.TEST,
                 listOf("package.json"),
                 availableScripts = setOf("build")
             )
@@ -51,7 +51,7 @@ class ProjectBuildCommandPlannerTest {
     @Test fun conflictingNodeLockfilesRequireManualResolution() {
         assertNull(
             ProjectBuildCommandPlanner.plan(
-                profile("node"), ProjectBuildTask.TEST,
+                "node", ProjectBuildTask.TEST,
                 listOf("package.json", "package-lock.json", "pnpm-lock.yaml"),
                 availableScripts = setOf("test")
             )
@@ -67,7 +67,7 @@ class ProjectBuildCommandPlannerTest {
         assertTrue(plan?.projectCodeMayAccessNetwork == true)
         assertNull(
             ProjectBuildCommandPlanner.plan(
-                profile("python"), ProjectBuildTask.BUILD, listOf("pyproject.toml")
+                "python", ProjectBuildTask.BUILD, listOf("pyproject.toml")
             )
         )
     }
