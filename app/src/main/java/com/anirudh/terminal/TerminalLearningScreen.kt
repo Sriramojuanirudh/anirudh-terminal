@@ -1,11 +1,13 @@
 package com.anirudh.terminal
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -14,6 +16,8 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.time.DayOfWeek
+import java.time.LocalDate
 
 private data class TerminalLesson(
     val id: String, val level: String, val title: String, val explanation: String,
@@ -235,6 +239,44 @@ internal fun TerminalLearningScreen(
     val learnerLevel = (xp / 150) + 1
     val xpIntoLevel = xp % 150
 
+    val currentWeekStart = LocalDate.now().with(DayOfWeek.MONDAY).toEpochDay()
+    val weeklyStore = remember(profileId) { WeeklyCheckpointStore(context, profileId) }
+    val initialWeeklyHistory = remember(profileId) { runCatching { weeklyStore.history() } }
+    var weeklyHistory by remember(profileId) {
+        mutableStateOf(initialWeeklyHistory.getOrDefault(emptyList()))
+    }
+    var weeklyCheckpointError by rememberSaveable(profileId, currentWeekStart) {
+        mutableStateOf(initialWeeklyHistory.exceptionOrNull()?.message)
+    }
+    var weeklyStarted by rememberSaveable(profileId, currentWeekStart) { mutableStateOf(false) }
+    var weeklyQuestionIdsEncoded by rememberSaveable(profileId, currentWeekStart) { mutableStateOf("") }
+    var weeklyIndex by rememberSaveable(profileId, currentWeekStart) { mutableIntStateOf(0) }
+    var weeklyCorrectCount by rememberSaveable(profileId, currentWeekStart) { mutableIntStateOf(0) }
+    var weeklySelectedOption by rememberSaveable(profileId, currentWeekStart, weeklyIndex) {
+        mutableIntStateOf(-1)
+    }
+    var weeklyAnswerSubmitted by rememberSaveable(profileId, currentWeekStart, weeklyIndex) {
+        mutableStateOf(false)
+    }
+    val weeklyCandidates = remember(completedSnapshot, currentWeekStart) {
+        WeeklyCheckpointEngine.selectModuleIds(
+            completedModuleIds = completedSnapshot,
+            availableModuleIds = lessons.map { it.id },
+            weekStartEpochDay = currentWeekStart
+        )
+    }
+    val weeklyQuestionIds = remember(weeklyQuestionIdsEncoded, weeklyCandidates) {
+        if (weeklyQuestionIdsEncoded.isNotBlank()) {
+            weeklyQuestionIdsEncoded.split(',').filter { it.isNotBlank() }
+        } else {
+            weeklyCandidates
+        }
+    }
+    val weeklyQuestions = remember(weeklyQuestionIds) {
+        weeklyQuestionIds.mapNotNull { id -> lessons.firstOrNull { it.id == id } }
+    }
+    val weeklyResult = weeklyHistory.firstOrNull { it.weekStartEpochDay == currentWeekStart }
+
     LazyColumn(modifier.fillMaxSize().padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("YOUR LEARNING JOURNEY", color = Color(0xFFD8B56D), fontSize = 11.sp, letterSpacing = 1.5.sp)
@@ -280,7 +322,131 @@ internal fun TerminalLearningScreen(
                 AchievementGallery(profileId = profileId, stages = stageProgress, courseCompletion = courseCompletion)
             }
         }
-        Text("THE LEARNING PATH", color = Color(0xFFD8B56D), fontSize = 11.sp, letterSpacing = 1.5.sp)
+                 Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF202938))) {
+             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                 Text("WEEKLY KNOWLEDGE CHECKPOINT", color = Color(0xFFD8B56D), fontSize = 10.sp, letterSpacing = 1.2.sp)
+                 Text("A five-question review from modules you have already passed.", color = Color.White, style = MaterialTheme.typography.titleMedium)
+                 Text("A fresh set is selected each Monday. Your score is saved locally with your learning progress.", color = Color(0xFFC8CFD9), fontSize = 11.sp)
+                 when {
+                     weeklyResult != null -> {
+                         val weeklyStatusLabel = if (weeklyResult.score >= 4) "STRONG MASTERY" else "REVIEW RECOMMENDED"
+                         Text(
+                             "THIS WEEK: " + weeklyResult.score + "/5 • " + weeklyStatusLabel,
+                             color = Color(0xFFFFD779),
+                             style = MaterialTheme.typography.titleMedium
+                         )
+                         Text("Your next checkpoint unlocks on Monday. Keep practising the modules you found difficult.", color = Color(0xFFC8CFD9), fontSize = 11.sp)
+                     }
+                     weeklyCheckpointError != null && !weeklyStarted -> {
+                         Text(weeklyCheckpointError ?: "Weekly checkpoint history is unavailable.", color = Color(0xFFFF9B8F), fontSize = 11.sp)
+                     }
+                     weeklyCandidates.size < 5 -> {
+                         Text(
+                             "Complete five modules to unlock the weekly checkpoint. Current progress: ${weeklyCandidates.size}/5.",
+                             color = Color(0xFFC8CFD9),
+                             fontSize = 11.sp
+                         )
+                     }
+                     !weeklyStarted -> {
+                         Button(
+                             onClick = {
+                                 weeklyQuestionIdsEncoded = weeklyCandidates.joinToString(",")
+                                 weeklyStarted = true
+                                 weeklyIndex = 0
+                                 weeklyCorrectCount = 0
+                                 weeklyCheckpointError = null
+                             },
+                             enabled = weeklyCheckpointError == null,
+                             modifier = Modifier.fillMaxWidth()
+                         ) { Text("START WEEKLY CHECKPOINT") }
+                     }
+                     else -> {
+                         weeklyCheckpointError?.let {
+                             Text(it, color = Color(0xFFFF9B8F), fontSize = 11.sp)
+                         }
+                         val question = weeklyQuestions.getOrNull(weeklyIndex)
+                         if (question != null) {
+                             Text("QUESTION ${weeklyIndex + 1} OF ${weeklyQuestions.size}", color = Color(0xFFFFD779), fontSize = 10.sp)
+                             Text("MODULE ${question.id} • ${question.title}", color = Color.White, style = MaterialTheme.typography.titleSmall)
+                             Text(question.question, color = Color(0xFFC8CFD9), style = MaterialTheme.typography.bodyMedium)
+                             question.options.forEachIndexed { optionIndex, option ->
+                                 Row(
+                                     modifier = Modifier
+                                         .fillMaxWidth()
+                                         .clickable(enabled = !weeklyAnswerSubmitted) {
+                                             weeklySelectedOption = optionIndex
+                                         },
+                                     verticalAlignment = Alignment.CenterVertically
+                                 ) {
+                                     RadioButton(
+                                         selected = weeklySelectedOption == optionIndex,
+                                         onClick = { if (!weeklyAnswerSubmitted) weeklySelectedOption = optionIndex },
+                                         enabled = !weeklyAnswerSubmitted
+                                     )
+                                     Text(option, color = Color.White, modifier = Modifier.weight(1f), fontSize = 12.sp)
+                                 }
+                             }
+                             if (!weeklyAnswerSubmitted) {
+                                 Button(
+                                     onClick = {
+                                         if (weeklySelectedOption >= 0) {
+                                             if (weeklySelectedOption == question.correct) weeklyCorrectCount++
+                                             weeklyAnswerSubmitted = true
+                                         }
+                                     },
+                                     enabled = weeklySelectedOption >= 0,
+                                     modifier = Modifier.fillMaxWidth()
+                                 ) { Text("CHECK ANSWER") }
+                             } else {
+                                 Text(
+                                     if (weeklySelectedOption == question.correct) "CORRECT" else "NOT QUITE",
+                                     color = if (weeklySelectedOption == question.correct) Color(0xFF8FE0A2) else Color(0xFFFF9B8F),
+                                     fontSize = 11.sp
+                                 )
+                                 Text(question.reason, color = Color(0xFFC8CFD9), fontSize = 11.sp)
+                                 if (weeklyIndex < weeklyQuestions.lastIndex) {
+                                     Button(
+                                         onClick = { weeklyIndex++ },
+                                         modifier = Modifier.fillMaxWidth()
+                                     ) { Text("NEXT QUESTION") }
+                                 } else {
+                                     Button(
+                                         onClick = {
+                                             val finalScore = weeklyCorrectCount
+                                             scope.launch {
+                                                 runCatching {
+                                                     withContext(Dispatchers.IO) {
+                                                         val saved = weeklyStore.completeWeek(currentWeekStart, finalScore)
+                                                         check(saved) { "Could not save weekly checkpoint." }
+                                                         weeklyStore.history()
+                                                     }
+                                                 }.onSuccess { history ->
+                                                     weeklyHistory = history
+                                                     weeklyStarted = false
+                                                     weeklyCheckpointError = null
+                                                 }.onFailure { error ->
+                                                     weeklyCheckpointError = error.message ?: "Could not save weekly checkpoint."
+                                                 }
+                                             }
+                                         },
+                                         modifier = Modifier.fillMaxWidth()
+                                     ) { Text("SAVE WEEKLY RESULT") }
+                                 }
+                             }
+                         } else {
+                             Text("The selected checkpoint questions are unavailable. Restart the checkpoint.", color = Color(0xFFFF9B8F), fontSize = 11.sp)
+                             TextButton(onClick = {
+                                 weeklyStarted = false
+                                 weeklyQuestionIdsEncoded = ""
+                                 weeklyIndex = 0
+                                 weeklyCorrectCount = 0
+                             }) { Text("RESET CHECKPOINT") }
+                         }
+                     }
+                 }
+             }
+         }
+Text("THE LEARNING PATH", color = Color(0xFFD8B56D), fontSize = 11.sp, letterSpacing = 1.5.sp)
         Text("60 focused modules. 12 skill stages.", color = Color.White, style = MaterialTheme.typography.headlineSmall)
         Text("A 60-module developer programme across 12 stages: terminal skills, programming, web, databases, APIs, security, engineering, cloud and DevOps. Includes Android shell notes, examples and knowledge checks.",
             color = Color(0xFFC8CFD9), style = MaterialTheme.typography.bodyMedium)
