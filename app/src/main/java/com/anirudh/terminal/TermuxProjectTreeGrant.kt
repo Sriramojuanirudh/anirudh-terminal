@@ -33,10 +33,10 @@ internal object TermuxProjectTreeGrant {
         }
         val grantFlags = resultFlags and
             (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-        require(grantFlags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0) {
+        require((grantFlags and Intent.FLAG_GRANT_READ_URI_PERMISSION) != 0) {
             "Read access to the selected project folder is required."
         }
-        require(grantFlags and Intent.FLAG_GRANT_WRITE_URI_PERMISSION != 0) {
+        require((grantFlags and Intent.FLAG_GRANT_WRITE_URI_PERMISSION) != 0) {
             "Write access is required for safe two-way project synchronization."
         }
         context.contentResolver.takePersistableUriPermission(uri, grantFlags)
