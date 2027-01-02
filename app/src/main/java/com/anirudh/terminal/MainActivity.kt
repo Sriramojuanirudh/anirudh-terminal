@@ -163,10 +163,7 @@ private fun TerminalHome(profile: LocalUserProfile, model: TermuxTerminalViewMod
     }
     val notificationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     LaunchedEffect(selectedTab) {
-        if (selectedTab != 0) {
-            val recent = (warmTabs.filter { it != selectedTab && it != 0 } + selectedTab).takeLast(2)
-            warmTabs = listOf(0) + recent
-        }
+        warmTabs = WorkspaceTabWarmCache.update(warmTabs, selectedTab)
         model.setTerminalVisible(selectedTab == 0)
         WorkspacePerformanceDiagnostics.finishAfterNextFrame(context, selectedTab)
     }
