@@ -168,6 +168,48 @@ class BackupRestoreTransactionTest {
     }
 
     @Test
+    fun rejectsUnlistedAppPrivateTargets() {
+        val f = fixture()
+        val target = File(f.targetRoot, "profile-vault.xml").apply { writeText("protected") }
+        val stagedFile = File(f.stage, "vault.xml").apply { writeText("replacement") }
+        try {
+            assertThrows(IOException::class.java) {
+                transaction(f).apply(f.stage, listOf(RestoreFileReplacement(stagedFile, target)), emptyList())
+            }
+            assertEquals("protected", target.readText())
+        } finally {
+            f.root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun rejectsOverlappingFileTargetsBeforeMutation() {
+        val f = fixture()
+        val projectsTarget = File(f.targetRoot, "projects")
+        assertTrue(projectsTarget.mkdirs())
+        val nestedTarget = File(projectsTarget, "readme.txt").apply { writeText("original") }
+        val stagedDirectory = File(f.stage, "projects").apply { mkdirs() }
+        File(stagedDirectory, "readme.txt").writeText("replacement")
+        val stagedFile = File(f.stage, "nested.txt").apply { writeText("nested") }
+
+        try {
+            assertThrows(IOException::class.java) {
+                transaction(f).apply(
+                    f.stage,
+                    listOf(
+                        RestoreFileReplacement(stagedDirectory, projectsTarget),
+                        RestoreFileReplacement(stagedFile, nestedTarget)
+                    ),
+                    emptyList()
+                )
+            }
+            assertEquals("original", nestedTarget.readText())
+        } finally {
+            f.root.deleteRecursively()
+        }
+    }
+
+    @Test
     fun invalidPreferenceXmlIsRejectedBeforeFileMutation() {
         val f = fixture()
         val target = File(f.targetRoot, "projects/readme.txt")
