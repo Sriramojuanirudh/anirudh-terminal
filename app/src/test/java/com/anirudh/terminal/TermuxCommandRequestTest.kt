@@ -31,10 +31,15 @@ class TermuxCommandRequestTest {
     }
 
     @Test fun acceptsExplicitArgumentVectorAndTermuxHomeDirectory() {
-        TermuxCommandRequest(
+        val request = TermuxCommandRequest(
             "/data/data/com.termux/files/usr/bin/python",
             listOf("-m", "pytest"),
             "/data/data/com.termux/files/home/project"
-        ).validate()
+        )
+        request.validate()
+        val approval = TermuxCommandApproval.approve(request)
+        val changed = request.copy(arguments = listOf("-m", "pip", "install", "package"))
+        val changedApproval = TermuxCommandApproval.approve(changed)
+        org.junit.Assert.assertNotEquals(approval.requestFingerprint, changedApproval.requestFingerprint)
     }
 }
