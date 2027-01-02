@@ -183,7 +183,7 @@ internal fun MotionOutputStudio(
                     OutlinedButton(onClick = onDismiss) { Text("CLOSE") }
                 }
                 Text(
-                    "HTML • CSS • JavaScript • SVG • Canvas • Offline rendering",
+                    "RENDERER: ${MotionRendererRegistry.resolve(filePath)?.displayName ?: "Unsupported file type"} • Offline preview",
                     color = Color.White,
                     fontSize = 10.sp
                 )
@@ -198,10 +198,10 @@ internal fun MotionOutputStudio(
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
                         onClick = {
-                            runCatching { MotionPreviewDocument.prepare(source) }
+                            runCatching { MotionRendererRegistry.render(filePath, source) }
                                 .onSuccess {
-                                    previewSource = source
-                                    status = "Preview updated."
+                                    previewSource = it
+                                    status = "Preview updated with ${MotionRendererRegistry.resolve(filePath)?.displayName ?: "renderer"}."
                                 }
                                 .onFailure { status = it.message ?: "Preview could not be prepared." }
                     }, modifier = Modifier.weight(1f)
@@ -272,8 +272,7 @@ internal fun MotionOutputStudio(
                             }
                         },
                         update = { webView ->
-                            val html = runCatching { MotionPreviewDocument.prepare(previewSource) }
-                                .getOrElse { "<html><body>Preview unavailable.</body></html>" }
+                            val html = previewSource.ifBlank { "<html><body>Preview unavailable.</body></html>" }
                             if (webView.tag != html) {
                                 webView.tag = html
                                 webView.loadDataWithBaseURL(
