@@ -45,6 +45,18 @@ class TermuxProjectSyncPolicyTest {
             TermuxProjectSyncPolicy.plan(base, ProjectSyncManifest(emptyList()), remote).single().action)
     }
 
+    @Test fun propagatesLocalDeletionOnlyWhenTermuxStillMatchesBase() {
+        val base = ProjectSyncManifest(listOf(file("src/Main.kt")))
+        assertEquals(ProjectSyncAction.DELETE_TERMUX,
+            TermuxProjectSyncPolicy.plan(base, ProjectSyncManifest(emptyList()), base).single().action)
+    }
+
+    @Test fun propagatesTermuxDeletionOnlyWhenLocalStillMatchesBase() {
+        val base = ProjectSyncManifest(listOf(file("src/Main.kt")))
+        assertEquals(ProjectSyncAction.DELETE_LOCAL,
+            TermuxProjectSyncPolicy.plan(base, base, ProjectSyncManifest(emptyList())).single().action)
+    }
+
     @Test fun rejectsTraversalAndDuplicatePaths() {
         assertThrows(IllegalArgumentException::class.java) {
             TermuxProjectSyncPolicy.validateManifest(ProjectSyncManifest(listOf(file("../escape"))))
