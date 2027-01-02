@@ -35,15 +35,15 @@ internal data class ProjectBuildCommandPlan(
 
 internal object ProjectBuildCommandPlanner {
     fun plan(
-        profile: ProjectBuildProfile,
+        profileId: String,
         task: ProjectBuildTask,
         availableFiles: Collection<String>,
         availableScripts: Set<String> = emptySet()
     ): ProjectBuildCommandPlan? {
         val files = availableFiles.map { it.replace('\\', '/').trimStart('/').lowercase() }.toSet()
-        return when (profile.id) {
-            "android-gradle" -> gradlePlan(profile.id, task, files, android = true)
-            "gradle-jvm" -> gradlePlan(profile.id, task, files, android = false)
+        return when (profileId) {
+            "android-gradle" -> gradlePlan(profileId, task, files, android = true)
+            "gradle-jvm" -> gradlePlan(profileId, task, files, android = false)
             "node" -> nodePlan(task, files, availableScripts)
             "python" -> pythonPlan(task, files)
             else -> null
