@@ -49,7 +49,6 @@ class BackupArchiveVerifierTest {
     @Test
     fun rejectsManifestThatListsMissingArchiveEntry() {
         val archive = createArchive("Projects/actual.txt", "actual")
-        val changedManifest = createArchive("Projects/missing.txt", "missing")
         // The helper creates a self-consistent archive; this assertion covers a different path
         // being present than the expected manifest path by replacing the ZIP data entry.
         val altered = replaceZipEntry(archive, "Projects/actual.txt", "Projects/other.txt")
