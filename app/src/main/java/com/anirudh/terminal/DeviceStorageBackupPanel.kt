@@ -1,6 +1,10 @@
 package com.anirudh.terminal
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
+import java.io.IOException
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -9,11 +13,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -27,6 +33,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -39,11 +46,15 @@ private val StorageMuted = Color(0xFFA5ADBA)
 internal fun DeviceStorageBackupPanel() {
     val context = LocalContext.current
     val manager = remember(context) { StorageBackupManager(context) }
+    val terminalModel: TermuxTerminalViewModel = viewModel()
+    val activity = remember(context) { context.findActivity() }
     val scope = rememberCoroutineScope()
     var folderName by remember { mutableStateOf<String?>(null) }
     var status by rememberSaveable { mutableStateOf("Choose a folder for portable backups on this phone.") }
     var stagedRestoreId by rememberSaveable { mutableStateOf<String?>(null) }
     var stagedRestoreSummary by rememberSaveable { mutableStateOf<String?>(null) }
+    var showRestoreConfirmation by rememberSaveable { mutableStateOf(false) }
+    var isApplyingRestore by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(manager) {
         folderName = withContext(Dispatchers.IO) { manager.folderName() }
@@ -70,7 +81,7 @@ internal fun DeviceStorageBackupPanel() {
                     .onSuccess { stage ->
                         stagedRestoreId = stage.id
                         stagedRestoreSummary = "Prepared ${stage.verifiedFiles} files (${stage.totalBytes} bytes). Existing app data has not changed."
-                        status = "Restore preparation complete. Final restore confirmation is not enabled yet."
+                        status = "Restore preparation complete. Review the staged summary, then explicitly confirm to apply it."
                     }
                     .onFailure { status = it.message ?: "Could not prepare this backup." }
             }
@@ -118,6 +129,7 @@ internal fun DeviceStorageBackupPanel() {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(
                     onClick = { folderPicker.launch(null) },
+                    enabled = !isApplyingRestore,
                     modifier = Modifier.weight(1f)
                 ) { Text(if (folderName == null) "CHOOSE FOLDER" else "CHANGE FOLDER") }
                 Button(
@@ -129,21 +141,27 @@ internal fun DeviceStorageBackupPanel() {
                                 .onFailure { status = it.message ?: "Backup failed." }
                         }
                     },
-                    enabled = folderName != null,
+                    enabled = folderName != null && !isApplyingRestore,
                     modifier = Modifier.weight(1f)
                 ) { Text("BACK UP NOW") }
             }
             OutlinedButton(
                 onClick = { backupPicker.launch(arrayOf("application/zip", "application/octet-stream")) },
+                enabled = !isApplyingRestore,
                 modifier = Modifier.fillMaxWidth()
             ) { Text("VERIFY EXISTING BACKUP") }
             OutlinedButton(
                 onClick = { restorePicker.launch(arrayOf("application/zip", "application/octet-stream")) },
-                enabled = stagedRestoreId == null,
+                enabled = stagedRestoreId == null && !isApplyingRestore,
                 modifier = Modifier.fillMaxWidth()
             ) { Text("PREPARE RESTORE (SAFE STAGING)") }
             stagedRestoreSummary?.let { Text(it, color = StorageGold, fontSize = 10.sp) }
             stagedRestoreId?.let { stageId ->
+                Button(
+                    onClick = { showRestoreConfirmation = true },
+                    enabled = !isApplyingRestore,
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("APPLY VERIFIED RESTORE") }
                 OutlinedButton(
                     onClick = {
                         scope.launch {
@@ -156,10 +174,87 @@ internal fun DeviceStorageBackupPanel() {
                                 .onFailure { status = it.message ?: "Could not discard staged restore." }
                         }
                     },
+                    enabled = !isApplyingRestore,
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("DISCARD STAGED RESTORE") }
             }
             Text(status, color = StorageMuted, fontSize = 10.sp)
         }
+        if (showRestoreConfirmation) {
+            AlertDialog(
+                onDismissRequest = { if (!isApplyingRestore) showRestoreConfirmation = false },
+                title = { Text("Apply verified restore?") },
+                text = {
+                    Text(
+                        "This replaces the Projects folder and any included terminal configuration. " +
+                            "Included learning data is restored to matching local profiles. If the backup " +
+                            "contains one profile with a different ID, its progress is mapped to your current " +
+                            "active profile; multi-profile backups require matching local profile IDs. " +
+                            "A rollback copy is kept before changes. The encrypted profile registry, " +
+                            "Android Keystore keys and command history are not restored. Backup ZIP files " +
+                            "are not encrypted."
+                    )
+                },
+                confirmButton = {
+                    TextButton(
+                        enabled = !isApplyingRestore,
+                        onClick = {
+                            val selectedStageId = stagedRestoreId ?: return@TextButton
+                            showRestoreConfirmation = false
+                            isApplyingRestore = true
+                            status = "Stopping the local shell and applying the verified restore…"
+                            terminalModel.beginRestore()
+                            scope.launch {
+                                val outcome = runCatching {
+                                    withContext(Dispatchers.IO) {
+                                        if (!terminalModel.awaitRestoreStop()) {
+                                            throw IOException(
+                                                "Terminal session did not stop within five seconds. " +
+                                                    "Restore was cancelled; close and reopen the app."
+                                            )
+                                        }
+                                        manager.applyRestore(selectedStageId)
+                                    }
+                                }
+                                outcome.onSuccess { result ->
+                                    stagedRestoreId = null
+                                    stagedRestoreSummary = null
+                                    status = "Restore complete: " + result.filesChanged +
+                                        " file targets and " + result.preferencesChanged +
+                                        " preference sets applied."
+                                    terminalModel.finishRestore()
+                                    isApplyingRestore = false
+                                    activity?.recreate()
+                                }.onFailure { error ->
+                                    val message = error.message ?: "Restore could not be completed."
+                                    status = message
+                                    val mustClose = message.contains("rollback is pending", ignoreCase = true) ||
+                                        message.contains("terminal session did not stop", ignoreCase = true)
+                                    isApplyingRestore = false
+                                    if (mustClose) {
+                                        activity?.finishAffinity()
+                                    } else {
+                                        terminalModel.finishRestore()
+                                        activity?.recreate()
+                                    }
+                                }
+                            }
+                        }
+                    ) { Text("APPLY RESTORE") }
+                },
+                dismissButton = {
+                    TextButton(
+                        enabled = !isApplyingRestore,
+                        onClick = { showRestoreConfirmation = false }
+                    ) { Text("CANCEL") }
+                }
+            )
+        }
     }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }
