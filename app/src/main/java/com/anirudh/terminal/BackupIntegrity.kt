@@ -1,0 +1,40 @@
+package com.anirudh.terminal
+
+import java.io.InputStream
+import java.io.OutputStream
+import java.security.MessageDigest
+
+internal data class BackupFileIntegrity(
+    val sizeBytes: Long,
+    val sha256: String
+)
+
+/** Copies a backup entry without buffering the complete file in memory. */
+internal object BackupIntegrity {
+    fun copyAndDigest(input: InputStream, output: OutputStream): BackupFileIntegrity {
+        val digest = MessageDigest.getInstance("SHA-256")
+        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+        var totalBytes = 0L
+
+        while (true) {
+            val count = input.read(buffer)
+            if (count < 0) break
+            if (count == 0) continue
+            digest.update(buffer, 0, count)
+            output.write(buffer, 0, count)
+            totalBytes += count
+        }
+
+        val hashBytes = digest.digest()
+        val hex = buildString(hashBytes.size * 2) {
+            hashBytes.forEach { byte ->
+                val value = byte.toInt() and 0xff
+                append(HEX[value ushr 4])
+                append(HEX[value and 0x0f])
+            }
+        }
+        return BackupFileIntegrity(totalBytes, hex)
+    }
+
+    private const val HEX = "0123456789abcdef"
+}
