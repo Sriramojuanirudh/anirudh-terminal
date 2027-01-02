@@ -5,7 +5,6 @@ import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.InputStream
-import java.io.OutputStream
 import java.security.MessageDigest
 import java.util.zip.ZipInputStream
 
@@ -46,13 +45,10 @@ internal object BackupArchiveVerifier {
                     manifestBytes = readBounded(zip, MAX_MANIFEST_BYTES)
                 } else {
                     if (actualFiles.containsKey(path)) throw IOException("Backup contains duplicate file paths.")
-                    val integrity = BackupIntegrity.copyAndDigest(zip, DISCARD_OUTPUT)
-                    if (integrity.sizeBytes > MAX_FILE_BYTES) {
-                        throw IOException("Backup file exceeds the permitted size: $path")
-                    }
+                    val remainingTotal = MAX_TOTAL_BYTES - totalBytes
+                    val integrity = digestBounded(zip, minOf(MAX_FILE_BYTES, remainingTotal), path)
                     totalBytes += integrity.sizeBytes
-                    if (totalBytes > MAX_TOTAL_BYTES) throw IOException("Backup exceeds the total uncompressed size limit.")
-                    actualFiles[path] = ActualFile(integrity.sizeBytes, integrity.sha256)
+                    actualFiles[path] = integrity
                 }
                 zip.closeEntry()
             }
@@ -135,6 +131,25 @@ internal object BackupArchiveVerifier {
             name.startsWith("terminal_achievements_") && name.endsWith(".xml") ||
             name.startsWith("terminal_practice_") && name.endsWith(".xml")
 
+    private fun digestBounded(input: InputStream, maxBytes: Long, path: String): ActualFile {
+        val digest = MessageDigest.getInstance("SHA-256")
+        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+        var total = 0L
+        while (true) {
+            val count = input.read(buffer)
+            if (count < 0) break
+            if (count == 0) continue
+            if (total > maxBytes - count) {
+                throw IOException("Backup size limit exceeded while reading: $path")
+            }
+            total += count
+            digest.update(buffer, 0, count)
+        }
+        return ActualFile(total, digest.digest().joinToString("") {
+            "%02x".format(it.toInt() and 0xff)
+        })
+    }
+
     private fun readBounded(input: InputStream, maxBytes: Int): ByteArray {
         val output = ByteArrayOutputStream()
         val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
@@ -148,8 +163,4 @@ internal object BackupArchiveVerifier {
     }
 
     private const val MANIFEST_PATH = "BACKUP-INFO.json"
-    private val DISCARD_OUTPUT = object : OutputStream() {
-        override fun write(value: Int) = Unit
-        override fun write(buffer: ByteArray, offset: Int, length: Int) = Unit
-    }
 }
