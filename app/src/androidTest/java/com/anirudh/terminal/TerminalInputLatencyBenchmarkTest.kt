@@ -93,7 +93,7 @@ class TerminalInputLatencyBenchmarkTest {
 
             // Disable terminal input echo so the command text cannot be mistaken
             // for its output. All subsequent marker checks use plain ASCII.
-            val noEcho = "stty -echo\\n".toByteArray(StandardCharsets.UTF_8)
+            val noEcho = "stty -echo\n".toByteArray(StandardCharsets.UTF_8)
             session.write(noEcho, 0, noEcho.size)
             SystemClock.sleep(150)
 
@@ -104,7 +104,7 @@ class TerminalInputLatencyBenchmarkTest {
                 expectedOutput.set(marker)
                 expectedOutputLatch.set(latch)
 
-                val command = "printf '%s\\n' '${marker}'\\n"
+                val command = "printf '%s\n' '${marker}'\n"
                 val bytes = command.toByteArray(StandardCharsets.UTF_8)
                 val startedAt = SystemClock.elapsedRealtimeNanos()
                 session.write(bytes, 0, bytes.size)
