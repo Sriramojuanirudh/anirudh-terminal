@@ -20,7 +20,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
@@ -144,7 +143,13 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun TerminalHome(profile: LocalUserProfile, model: TermuxTerminalViewModel = viewModel()) {
     var selectedTab by rememberSaveable { mutableStateOf(0) }
-    val tabStateHolder = rememberSaveableStateHolder()
+    // Keep visited workspaces composed so returning to them does not recreate heavy UI trees.
+    // Unvisited workspaces remain lazy to avoid paying their memory cost at startup.
+    var learningVisited by rememberSaveable { mutableStateOf(false) }
+    var projectsVisited by rememberSaveable { mutableStateOf(false) }
+    var networkLabVisited by rememberSaveable { mutableStateOf(false) }
+    var enterpriseVisited by rememberSaveable { mutableStateOf(false) }
+    var designVisited by rememberSaveable { mutableStateOf(false) }
     var agentVisible by rememberSaveable { mutableStateOf(false) }
     var autopilotVisible by rememberSaveable { mutableStateOf(false) }
     var commandGuideVisible by rememberSaveable { mutableStateOf(false) }
@@ -160,6 +165,13 @@ private fun TerminalHome(profile: LocalUserProfile, model: TermuxTerminalViewMod
     }
     val notificationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     LaunchedEffect(selectedTab) {
+        when (selectedTab) {
+            1 -> learningVisited = true
+            2 -> projectsVisited = true
+            3 -> networkLabVisited = true
+            4 -> enterpriseVisited = true
+            5 -> designVisited = true
+        }
         model.setTerminalVisible(selectedTab == 0)
         WorkspacePerformanceDiagnostics.finishAfterNextFrame(context, selectedTab)
     }
@@ -314,20 +326,39 @@ private fun TerminalHome(profile: LocalUserProfile, model: TermuxTerminalViewMod
                 )
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
-                tabStateHolder.SaveableStateProvider(selectedTab) {
-                    when (selectedTab) {
-                        0 -> Column(Modifier.fillMaxSize()) {
-                            TerminalPanel(model, Modifier.weight(1f))
-                        }
-                        1 -> TerminalLearningScreen(
+                // Terminal stays mounted to preserve the native session and view state.
+                Box(Modifier.then(if (selectedTab == 0) Modifier.fillMaxSize() else Modifier.size(0.dp))) {
+                    Column(Modifier.fillMaxSize()) {
+                        TerminalPanel(model, Modifier.weight(1f))
+                    }
+                }
+                if (learningVisited) {
+                    Box(Modifier.then(if (selectedTab == 1) Modifier.fillMaxSize() else Modifier.size(0.dp))) {
+                        TerminalLearningScreen(
                             profile.id,
                             modifier = Modifier.fillMaxSize(),
                             onEnableNotifications = enableNotifications
                         )
-                        2 -> ProjectWorkspaceScreen()
-                        3 -> NetworkLabScreen()
-                        4 -> EnterpriseStudioScreen(modifier = Modifier.fillMaxSize())
-                        5 -> InterfacePackStudioScreen(modifier = Modifier.fillMaxSize())
+                    }
+                }
+                if (projectsVisited) {
+                    Box(Modifier.then(if (selectedTab == 2) Modifier.fillMaxSize() else Modifier.size(0.dp))) {
+                        ProjectWorkspaceScreen()
+                    }
+                }
+                if (networkLabVisited) {
+                    Box(Modifier.then(if (selectedTab == 3) Modifier.fillMaxSize() else Modifier.size(0.dp))) {
+                        NetworkLabScreen()
+                    }
+                }
+                if (enterpriseVisited) {
+                    Box(Modifier.then(if (selectedTab == 4) Modifier.fillMaxSize() else Modifier.size(0.dp))) {
+                        EnterpriseStudioScreen(modifier = Modifier.fillMaxSize())
+                    }
+                }
+                if (designVisited) {
+                    Box(Modifier.then(if (selectedTab == 5) Modifier.fillMaxSize() else Modifier.size(0.dp))) {
+                        InterfacePackStudioScreen(modifier = Modifier.fillMaxSize())
                     }
                 }
             }
