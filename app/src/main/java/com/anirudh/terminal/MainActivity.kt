@@ -145,10 +145,18 @@ class MainActivity : ComponentActivity() {
 private fun TerminalHome(profile: LocalUserProfile, model: TermuxTerminalViewModel = viewModel()) {
     var selectedTab by rememberSaveable { mutableStateOf(0) }
     val tabStateHolder = rememberSaveableStateHolder()
+    // Keep Terminal plus a small number of recent workspaces warm without retaining every screen.
+    var warmTabs by rememberSaveable { mutableStateOf(listOf(0)) }
     var agentVisible by rememberSaveable { mutableStateOf(false) }
     var autopilotVisible by rememberSaveable { mutableStateOf(false) }
     var commandGuideVisible by rememberSaveable { mutableStateOf(false) }
     val context = androidx.compose.ui.platform.LocalContext.current
+    val maxWarmTabs = remember(context) {
+        val manager = context.getSystemService(android.content.Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+        if (manager.isLowRamDevice) 1 else 2
+    }
+    // Include the destination in the same composition as the tab click; do not wait for an effect.
+    val composedTabs = WorkspaceTabWarmCache.update(warmTabs, selectedTab, maxWarmTabs)
     val agentPositionPrefs = remember(context) {
         context.getSharedPreferences("anirudh_agent_launcher", android.content.Context.MODE_PRIVATE)
     }
@@ -160,6 +168,7 @@ private fun TerminalHome(profile: LocalUserProfile, model: TermuxTerminalViewMod
     }
     val notificationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     LaunchedEffect(selectedTab) {
+        warmTabs = WorkspaceTabWarmCache.update(warmTabs, selectedTab, maxWarmTabs)
         model.setTerminalVisible(selectedTab == 0)
         WorkspacePerformanceDiagnostics.finishAfterNextFrame(context, selectedTab)
     }
@@ -314,20 +323,49 @@ private fun TerminalHome(profile: LocalUserProfile, model: TermuxTerminalViewMod
                 )
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
-                tabStateHolder.SaveableStateProvider(selectedTab) {
-                    when (selectedTab) {
-                        0 -> Column(Modifier.fillMaxSize()) {
-                            TerminalPanel(model, Modifier.weight(1f))
+                // Terminal stays mounted to preserve the native session and view state.
+                Box(Modifier.then(if (selectedTab == 0) Modifier.fillMaxSize() else Modifier.size(0.dp))) {
+                    Column(Modifier.fillMaxSize()) {
+                        TerminalPanel(model, Modifier.weight(1f))
+                    }
+                }
+                if (1 in composedTabs) {
+                    tabStateHolder.SaveableStateProvider(1) {
+                        Box(Modifier.then(if (selectedTab == 1) Modifier.fillMaxSize() else Modifier.size(0.dp))) {
+                            TerminalLearningScreen(
+                                profile.id,
+                                modifier = Modifier.fillMaxSize(),
+                                onEnableNotifications = enableNotifications
+                            )
                         }
-                        1 -> TerminalLearningScreen(
-                            profile.id,
-                            modifier = Modifier.fillMaxSize(),
-                            onEnableNotifications = enableNotifications
-                        )
-                        2 -> ProjectWorkspaceScreen()
-                        3 -> NetworkLabScreen()
-                        4 -> EnterpriseStudioScreen(modifier = Modifier.fillMaxSize())
-                        5 -> InterfacePackStudioScreen(modifier = Modifier.fillMaxSize())
+                    }
+                }
+                if (2 in composedTabs) {
+                    tabStateHolder.SaveableStateProvider(2) {
+                        Box(Modifier.then(if (selectedTab == 2) Modifier.fillMaxSize() else Modifier.size(0.dp))) {
+                            ProjectWorkspaceScreen()
+                        }
+                    }
+                }
+                if (3 in composedTabs) {
+                    tabStateHolder.SaveableStateProvider(3) {
+                        Box(Modifier.then(if (selectedTab == 3) Modifier.fillMaxSize() else Modifier.size(0.dp))) {
+                            NetworkLabScreen()
+                        }
+                    }
+                }
+                if (4 in composedTabs) {
+                    tabStateHolder.SaveableStateProvider(4) {
+                        Box(Modifier.then(if (selectedTab == 4) Modifier.fillMaxSize() else Modifier.size(0.dp))) {
+                            EnterpriseStudioScreen(modifier = Modifier.fillMaxSize())
+                        }
+                    }
+                }
+                if (5 in composedTabs) {
+                    tabStateHolder.SaveableStateProvider(5) {
+                        Box(Modifier.then(if (selectedTab == 5) Modifier.fillMaxSize() else Modifier.size(0.dp))) {
+                            InterfacePackStudioScreen(modifier = Modifier.fillMaxSize())
+                        }
                     }
                 }
             }
