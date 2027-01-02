@@ -85,7 +85,7 @@ class BackupRestoreTransactionTest {
         val preferences = context.getSharedPreferences(mappedPreferenceName, Context.MODE_PRIVATE)
         preferences.edit().clear().commit()
         val stagedXml = File(f.stage, "terminal_learning_backup_profile_test.xml").apply {
-            writeText("""<map><string name="completed_lessons">01,02</string></map>""")
+            writeText("""<map><set name="completed_lessons"><string>01</string><string>02</string></set></map>""")
         }
         try {
             transaction(f).apply(
