@@ -77,7 +77,7 @@ class TerminalOutputBurstRegressionTest {
             assertTrue("Shell process did not start", session.getPid() > 0)
             val command = buildString {
                 append("stty -echo; i=1; while [ \"$i\" -le 80 ]; do printf 'ANIRUDH_BURST_%03d\\n' \"$i\"; i=$((i + 1)); done")
-                append('\\n')
+                append('\n')
             }
             val bytes = command.toByteArray(StandardCharsets.UTF_8)
             session.write(bytes, 0, bytes.size)
