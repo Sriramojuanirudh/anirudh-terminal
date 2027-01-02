@@ -53,6 +53,8 @@ internal fun ProjectWorkspaceScreen() {
     var editorText by rememberSaveable { mutableStateOf("") }
     var status by rememberSaveable { mutableStateOf("Projects stay on this device.") }
     var showCreateProject by rememberSaveable { mutableStateOf(false) }
+    var showMotionStudio by rememberSaveable { mutableStateOf(false) }
+    var motionStudioPath by rememberSaveable { mutableStateOf("motion-output.html") }
     var projects by remember { mutableStateOf<List<String>>(emptyList()) }
     var entries by remember { mutableStateOf<List<WorkspaceEntry>>(emptyList()) }
     var projectsLoading by remember { mutableStateOf(false) }
@@ -135,6 +137,13 @@ internal fun ProjectWorkspaceScreen() {
             }
             Text(selectedProject + if (currentDirectory.isBlank()) "" else "/$currentDirectory",
                 color = Color.White, fontSize = 13.sp)
+            Button(
+                onClick = {
+                    motionStudioPath = "motion-output.html"
+                    showMotionStudio = true
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("OPEN MOTION OUTPUT STUDIO") }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = newEntryName,
@@ -198,7 +207,17 @@ internal fun ProjectWorkspaceScreen() {
             } else {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text(editorPath!!.substringAfterLast('/'), color = Color.White, fontSize = 12.sp)
-                    TextButton(onClick = { editorPath = null }) { Text("CLOSE", color = WorkspaceMuted) }
+                    Row {
+                        if (editorPath!!.endsWith(".html", ignoreCase = true) ||
+                            editorPath!!.endsWith(".htm", ignoreCase = true)
+                        ) {
+                            TextButton(onClick = {
+                                motionStudioPath = editorPath!!
+                                showMotionStudio = true
+                            }) { Text("PREVIEW", color = WorkspaceGreen) }
+                        }
+                        TextButton(onClick = { editorPath = null }) { Text("CLOSE", color = WorkspaceMuted) }
+                    }
                 }
                 OutlinedTextField(
                     value = editorText,
@@ -258,6 +277,15 @@ internal fun ProjectWorkspaceScreen() {
             dismissButton = {
                 TextButton(onClick = { showCreateProject = false }) { Text("CANCEL") }
             }
+        )
+    }
+
+    if (showMotionStudio && selectedProject != null) {
+        MotionOutputStudio(
+            projectName = selectedProject!!,
+            filePath = motionStudioPath,
+            store = store,
+            onDismiss = { showMotionStudio = false; refresh++ }
         )
     }
 }
