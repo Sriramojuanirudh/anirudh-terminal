@@ -230,8 +230,8 @@ internal class BackupRestoreTransaction(
             if (!names.add(replacement.name)) throw IOException("Duplicate preference restore target.")
             val source = replacement.sourceXml?.let {
                 canonicalUnder(it, stage, "staged preference file").also { file ->
-                    if (!file.isFile || file.name != "\${replacement.name}.xml") {
-                        throw IOException("Staged preference file name does not match its target.")
+                    if (!file.isFile || !file.name.endsWith(".xml")) {
+                        throw IOException("Staged preference file is not a valid XML file.")
                     }
                     file.inputStream().use { input -> SharedPreferencesRestoreCodec.decode(input) }
                 }
