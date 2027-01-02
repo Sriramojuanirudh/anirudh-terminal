@@ -6,8 +6,9 @@ import java.nio.file.Files
 
 /**
  * Converts a verified private staging tree into a bounded restore plan.
- * Missing archive paths are deliberately left unchanged; this is a merge restore,
- * not an instruction to erase data that was absent from the archive.
+ * A present top-level directory is restored as a complete directory replacement.
+ * Top-level roots absent from the archive are left untouched. Learning preferences
+ * are restored individually, so preference files absent from the archive remain unchanged.
  */
 internal data class BackupRestorePlan(
     val files: List<RestoreFileReplacement>,
