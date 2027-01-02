@@ -30,12 +30,16 @@ internal data class ProjectExecutionApproval internal constructor(
         /** Call only from the explicit review-and-approve UI action. */
         fun approve(
             plan: ProjectBuildCommandPlan,
+            projectDirectory: File,
             resolvedExecutable: File,
             allowNetwork: Boolean
-        ): ProjectExecutionApproval = ProjectExecutionApproval(
-            planFingerprint = plan.fingerprint(resolvedExecutable),
-            networkPolicy = if (allowNetwork) ProjectNetworkPolicy.ALLOW else ProjectNetworkPolicy.DENY
-        )
+        ): ProjectExecutionApproval {
+            val networkPolicy = if (allowNetwork) ProjectNetworkPolicy.ALLOW else ProjectNetworkPolicy.DENY
+            return ProjectExecutionApproval(
+                planFingerprint = plan.fingerprint(projectDirectory, resolvedExecutable, networkPolicy),
+                networkPolicy = networkPolicy
+            )
+        }
     }
 }
 
@@ -196,7 +200,7 @@ internal class ProjectExecutionEngine(
         approval: ProjectExecutionApproval?
     ): String? {
         if (!plan.requiresExplicitApproval || approval == null) return "Explicit approval is required."
-        if (approval.planFingerprint != plan.fingerprint(resolvedExecutable)) {
+        if (approval.planFingerprint != plan.fingerprint(projectDirectory, resolvedExecutable, approval.networkPolicy)) {
             return "Approval does not match this command plan and executable."
         }
         if (!projectDirectory.exists() || !projectDirectory.isDirectory) return "Project directory does not exist."
@@ -267,7 +271,11 @@ internal class ProjectExecutionEngine(
     }
 }
 
-private fun ProjectBuildCommandPlan.fingerprint(resolvedExecutable: File): String {
+private fun ProjectBuildCommandPlan.fingerprint(
+    projectDirectory: File,
+    resolvedExecutable: File,
+    networkPolicy: ProjectNetworkPolicy
+): String {
     val canonical = listOf(
         projectType,
         task.name,
@@ -278,6 +286,8 @@ private fun ProjectBuildCommandPlan.fingerprint(resolvedExecutable: File): Strin
         projectCodeMayAccessNetwork.toString(),
         runsProjectDefinedCode.toString(),
         requiresExplicitApproval.toString(),
+        networkPolicy.name,
+        runCatching { projectDirectory.canonicalPath }.getOrDefault(projectDirectory.absolutePath),
         runCatching { resolvedExecutable.canonicalPath }.getOrDefault(resolvedExecutable.absolutePath)
     ).joinToString("\u0000")
     return MessageDigest.getInstance("SHA-256")
