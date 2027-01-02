@@ -62,11 +62,11 @@ internal object MotionPreviewDocument {
             throw IOException("Motion preview code is limited to 128 KiB.")
         }
         val meta = "<meta http-equiv=\"Content-Security-Policy\" content=\"$CSP\">"
-        val head = Regex("(?is)<head(?:\\s[^>]*)?>")
-        val html = Regex("(?is)<html(?:\\s[^>]*)?>")
+        val head = Regex("(?is)<head(?:\\s[^>]*)?>").find(source)
+        val html = Regex("(?is)<html(?:\\s[^>]*)?>").find(source)
         return when {
-            head.containsMatchIn(source) -> head.replaceFirst(source) { it.value + meta }
-            html.containsMatchIn(source) -> html.replaceFirst(source) { it.value + "<head>$meta</head>" }
+            head != null -> source.replaceRange(head.range, head.value + meta)
+            html != null -> source.replaceRange(html.range, html.value + "<head>$meta</head>")
             else -> "<!doctype html><html><head><meta charset=\"utf-8\">$meta</head><body>$source</body></html>"
         }
     }
