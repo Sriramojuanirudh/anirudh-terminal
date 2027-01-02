@@ -232,6 +232,8 @@ class EnterpriseWorkflowStore(context: Context) {
     }
 }
 
+private const val MAX_VISIBLE_WORKFLOW_RECORDS = 20
+
 private val WorkflowGold = Color(0xFFD8B56D)
 private val WorkflowMuted = Color(0xFFA5ADBA)
 private val WorkflowPanel = Color(0xFF151B26)
@@ -348,12 +350,19 @@ fun EnterpriseWorkflowPanel(
                     Text("Add a demo record in the Records panel for this module first.", color = WorkflowMuted,
                         style = MaterialTheme.typography.bodySmall)
                 } else {
-                    records.forEach { record ->
+                    records.take(MAX_VISIBLE_WORKFLOW_RECORDS).forEach { record ->
                         Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
                             Text(record.title, color = Color.White, modifier = Modifier.weight(1f))
                             FilterChip(selected = selectedRecordId == record.id,
                                 onClick = { selectedRecordId = record.id }, label = { Text("SELECT", fontSize = 9.sp) })
                         }
+                    }
+                    if (records.size > MAX_VISIBLE_WORKFLOW_RECORDS) {
+                        Text(
+                            "Showing the latest $MAX_VISIBLE_WORKFLOW_RECORDS of ${records.size} records.",
+                            color = WorkflowMuted,
+                            style = MaterialTheme.typography.bodySmall
+                        )
                     }
                     definitions.filter { it.moduleId == selectedModule }.forEach { definition ->
                         Surface(color = Color(0xFF202938), shape = RoundedCornerShape(9.dp)) {
