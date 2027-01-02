@@ -70,6 +70,27 @@ internal class StorageBackupManager(private val context: Context) {
         }
     }
 
+    fun applyRestore(id: String): BackupRestoreTransactionResult {
+        val stage = restoreStageDirectory(id)
+        val plan = BackupRestorePlanBuilder.build(stage, context.filesDir)
+        val result = BackupRestoreTransaction(context).apply(stage, plan.files, plan.preferences)
+        // The transaction is committed. A failed cleanup is harmless and expires with stale stages.
+        stage.deleteRecursively()
+        return result
+    }
+
+    private fun restoreStageDirectory(id: String): File {
+        if (!id.matches(Regex("[0-9a-fA-F-]{36}"))) {
+            throw IOException("Invalid restore staging identifier.")
+        }
+        val parent = File(context.noBackupFilesDir, "restore-staging").canonicalFile
+        val stage = File(parent, id).canonicalFile
+        if (stage.parentFile != parent || !stage.isDirectory) {
+            throw IOException("The verified restore staging directory is missing.")
+        }
+        return stage
+    }
+
     fun discardRestoreStage(id: String) {
         if (!id.matches(Regex("[0-9a-fA-F-]{36}"))) {
             throw IOException("Invalid restore staging identifier.")

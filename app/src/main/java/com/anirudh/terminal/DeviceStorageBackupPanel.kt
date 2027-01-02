@@ -1,5 +1,6 @@
 package com.anirudh.terminal
 
+import android.app.Activity
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -44,6 +46,8 @@ internal fun DeviceStorageBackupPanel() {
     var status by rememberSaveable { mutableStateOf("Choose a folder for portable backups on this phone.") }
     var stagedRestoreId by rememberSaveable { mutableStateOf<String?>(null) }
     var stagedRestoreSummary by rememberSaveable { mutableStateOf<String?>(null) }
+    var showRestoreConfirmation by rememberSaveable { mutableStateOf(false) }
+    var isRestoring by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(manager) {
         folderName = withContext(Dispatchers.IO) { manager.folderName() }
@@ -70,7 +74,7 @@ internal fun DeviceStorageBackupPanel() {
                     .onSuccess { stage ->
                         stagedRestoreId = stage.id
                         stagedRestoreSummary = "Prepared ${stage.verifiedFiles} files (${stage.totalBytes} bytes). Existing app data has not changed."
-                        status = "Restore preparation complete. Final restore confirmation is not enabled yet."
+                        status = "Backup verified and staged privately. No live app data has changed."
                     }
                     .onFailure { status = it.message ?: "Could not prepare this backup." }
             }
@@ -145,6 +149,11 @@ internal fun DeviceStorageBackupPanel() {
             stagedRestoreSummary?.let { Text(it, color = StorageGold, fontSize = 10.sp) }
             stagedRestoreId?.let { stageId ->
                 OutlinedButton(
+                    onClick = { showRestoreConfirmation = true },
+                    enabled = !isRestoring,
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text(if (isRestoring) "RESTORE IN PROGRESS…" else "APPLY RESTORE") }
+                OutlinedButton(
                     onClick = {
                         scope.launch {
                             runCatching { withContext(Dispatchers.IO) { manager.discardRestoreStage(stageId) } }
@@ -156,10 +165,62 @@ internal fun DeviceStorageBackupPanel() {
                                 .onFailure { status = it.message ?: "Could not discard staged restore." }
                         }
                     },
+                    enabled = !isRestoring,
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("DISCARD STAGED RESTORE") }
             }
             Text(status, color = StorageMuted, fontSize = 10.sp)
         }
     }
+
+    if (showRestoreConfirmation) {
+        AlertDialog(
+            onDismissRequest = { if (!isRestoring) showRestoreConfirmation = false },
+            title = { Text("Apply this backup?") },
+            text = {
+                Text(
+                    "The Projects workspace and any included terminal configuration paths (such as bin, .config and .local) are replaced with the backup contents. " +
+                        "Newer files inside those replaced directories may be removed. Learning preference files included in the backup are restored; preference files absent from it remain unchanged. " +
+                        "Existing data is snapshotted for rollback. The encrypted profile registry and Android Keystore keys are not included. The app reloads after a successful restore."
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showRestoreConfirmation = false
+                        scope.launch {
+                            isRestoring = true
+                            val result = runCatching {
+                                withContext(Dispatchers.IO) { manager.applyRestore(id = stagedRestoreId ?: return@withContext null) }
+                            }
+                            result.onSuccess { restored ->
+                                if (restored != null) {
+                                    stagedRestoreId = null
+                                    stagedRestoreSummary = null
+                                    status = "Restored ${restored.filesChanged} file groups and ${restored.preferencesChanged} learning preference sets. Reloading…"
+                                    (context as? Activity)?.recreate()
+                                }
+                            }.onFailure { error ->
+                                status = error.message ?: "Restore failed. Previous data has been preserved."
+                                if (error.message?.contains("rollback is pending", ignoreCase = true) == true) {
+                                    (context.applicationContext as? AnirudhTerminalApplication)
+                                        ?.requireRecovery(error.message ?: "Restore rollback is pending.")
+                                    (context as? Activity)?.recreate()
+                                }
+                            }
+                            isRestoring = false
+                        }
+                    },
+                    enabled = !isRestoring
+                ) { Text("RESTORE DATA") }
+            },
+            dismissButton = {
+                OutlinedButton(
+                    onClick = { showRestoreConfirmation = false },
+                    enabled = !isRestoring
+                ) { Text("CANCEL") }
+            }
+        )
+    }
+
 }
