@@ -144,9 +144,7 @@ internal fun ProjectWorkspaceScreen() {
                             status = "Analysing project files…"
                             val result = withContext(Dispatchers.IO) {
                                 runCatching {
-                                    store.listEntries(project)
-                                        .filterNot { it.isDirectory }
-                                        .map { it.relativePath }
+                                    store.listProjectFilePaths(project)
                                 }
                             }
                             result.onSuccess { buildProfile = ProjectBuildDetector.detect(it); status = "Project analysis complete." }
