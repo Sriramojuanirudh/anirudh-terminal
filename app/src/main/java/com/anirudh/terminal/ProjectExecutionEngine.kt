@@ -75,6 +75,7 @@ internal interface ProjectExecutionSandbox {
     val isAvailable: Boolean
     val supportsProcessIsolation: Boolean
     val supportsNetworkIsolation: Boolean
+    val supportsFilesystemIsolation: Boolean
 
     suspend fun execute(
         spec: ProjectExecutionSpec,
@@ -86,6 +87,7 @@ internal class UnavailableProjectExecutionSandbox : ProjectExecutionSandbox {
     override val isAvailable = false
     override val supportsProcessIsolation = false
     override val supportsNetworkIsolation = false
+    override val supportsFilesystemIsolation = false
 
     override suspend fun execute(
         spec: ProjectExecutionSpec,
@@ -129,10 +131,12 @@ internal class ProjectExecutionEngine(
         if (validationError != null) {
             return ProjectExecutionResult(id, ProjectExecutionStatus.REJECTED, null, output.value(), validationError)
         }
-        if (!sandbox.isAvailable || !sandbox.supportsProcessIsolation || !sandbox.supportsNetworkIsolation) {
+        if (!sandbox.isAvailable || !sandbox.supportsProcessIsolation ||
+            !sandbox.supportsNetworkIsolation || !sandbox.supportsFilesystemIsolation
+        ) {
             return ProjectExecutionResult(
                 id, ProjectExecutionStatus.UNAVAILABLE, null, output.value(),
-                "Execution is disabled because an isolated process and network sandbox is unavailable."
+                "Execution is disabled until process, network and project-filesystem isolation are all available."
             )
         }
         if (!executionLock.tryLock()) {
