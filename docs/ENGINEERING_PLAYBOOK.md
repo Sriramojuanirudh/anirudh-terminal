@@ -83,6 +83,21 @@ Independent work can proceed in parallel only when it does not edit the same fil
 - Runtime installation must be user-approved, version-pinned, integrity-checked, storage-aware and reversible.
 - Do not silently install packages or trigger network downloads.
 
+
+### Optional Termux trusted runtime
+
+- Termux is an optional trusted runtime provider, not the isolated execution backend.
+- The app may discover the official Termux package and its installed version, but must not claim compatibility from package presence alone.
+- Require the Termux RUN_COMMAND permission and an explicit user confirmation that Termux external-app access is enabled. Never change Termux's private settings automatically.
+- Show the exact executable path, argument vector and working directory for every command. Require a fresh approval for each invocation.
+- Launch only through the documented RUN_COMMAND interface. Do not concatenate user/project input into a shell string.
+- Clearly warn that Termux commands run with Termux's own app identity and can access Termux's files and packages. This is trusted execution, not a sandbox for untrusted project code.
+- Use Android's Storage Access Framework for the user-selected Termux project folder. Keep the persisted content URI as an opaque capability; never guess or synthesize a Termux filesystem path from it.
+- Use a three-way content-hash manifest for app/Termux synchronization. Detect concurrent edits and deletion/edit conflicts. Never silently overwrite either side.
+- Enforce file-count, per-file and total-size limits; stream file contents rather than loading whole projects into memory.
+- Termux RUN_COMMAND result delivery is bounded and is not a live terminal stream. The UI must disclose output truncation and distinguish command completion from an incomplete/missing callback.
+- The provider adapter and sync policy are foundations only until SAF interoperability, result callbacks, cancellation behavior and real-device compatibility are tested.
+
 ## 5. UI, performance and storage rules
 
 - Keep filesystem scans, parsing, archive work and build operations off the main thread.
