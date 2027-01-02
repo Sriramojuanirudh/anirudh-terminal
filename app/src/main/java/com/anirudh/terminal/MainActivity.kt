@@ -148,6 +148,8 @@ private fun TerminalHome(profile: LocalUserProfile, model: TermuxTerminalViewMod
     // Keep Terminal plus only the two most recently used non-terminal workspaces warm.
     // Evicted tabs retain rememberSaveable state without keeping their full UI trees in RAM.
     var warmTabs by rememberSaveable { mutableStateOf(listOf(0)) }
+    // Include the destination in the same composition as the tab click; do not wait for an effect.
+    val composedTabs = WorkspaceTabWarmCache.update(warmTabs, selectedTab)
     var agentVisible by rememberSaveable { mutableStateOf(false) }
     var autopilotVisible by rememberSaveable { mutableStateOf(false) }
     var commandGuideVisible by rememberSaveable { mutableStateOf(false) }
@@ -324,7 +326,7 @@ private fun TerminalHome(profile: LocalUserProfile, model: TermuxTerminalViewMod
                         TerminalPanel(model, Modifier.weight(1f))
                     }
                 }
-                if (1 in warmTabs) {
+                if (1 in composedTabs) {
                     tabStateHolder.SaveableStateProvider(1) {
                         Box(Modifier.then(if (selectedTab == 1) Modifier.fillMaxSize() else Modifier.size(0.dp))) {
                             TerminalLearningScreen(
@@ -335,28 +337,28 @@ private fun TerminalHome(profile: LocalUserProfile, model: TermuxTerminalViewMod
                         }
                     }
                 }
-                if (2 in warmTabs) {
+                if (2 in composedTabs) {
                     tabStateHolder.SaveableStateProvider(2) {
                         Box(Modifier.then(if (selectedTab == 2) Modifier.fillMaxSize() else Modifier.size(0.dp))) {
                             ProjectWorkspaceScreen()
                         }
                     }
                 }
-                if (3 in warmTabs) {
+                if (3 in composedTabs) {
                     tabStateHolder.SaveableStateProvider(3) {
                         Box(Modifier.then(if (selectedTab == 3) Modifier.fillMaxSize() else Modifier.size(0.dp))) {
                             NetworkLabScreen()
                         }
                     }
                 }
-                if (4 in warmTabs) {
+                if (4 in composedTabs) {
                     tabStateHolder.SaveableStateProvider(4) {
                         Box(Modifier.then(if (selectedTab == 4) Modifier.fillMaxSize() else Modifier.size(0.dp))) {
                             EnterpriseStudioScreen(modifier = Modifier.fillMaxSize())
                         }
                     }
                 }
-                if (5 in warmTabs) {
+                if (5 in composedTabs) {
                     tabStateHolder.SaveableStateProvider(5) {
                         Box(Modifier.then(if (selectedTab == 5) Modifier.fillMaxSize() else Modifier.size(0.dp))) {
                             InterfacePackStudioScreen(modifier = Modifier.fillMaxSize())
