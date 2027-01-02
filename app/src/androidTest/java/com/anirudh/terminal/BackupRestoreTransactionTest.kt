@@ -126,28 +126,41 @@ class BackupRestoreTransactionTest {
     }
 
     @Test
-    fun interruptedRollbackIsRecoveredFromJournal() {
+    fun interruptedRollbackRestoresFilesAndPreferencesFromJournal() {
         val f = fixture()
         val target = File(f.targetRoot, "projects/readme.txt")
         assertTrue(target.parentFile!!.mkdirs())
         target.writeText("original file")
         val stagedFile = File(f.stage, "readme.txt").apply { writeText("replacement file") }
+        val stagedPreferences = File(f.stage, "\${f.preferenceName}.xml").apply {
+            writeText("""<map><string name="new_key">new value</string></map>""")
+        }
+        val preferences = context.getSharedPreferences(f.preferenceName, Context.MODE_PRIVATE)
+        preferences.edit().putString("old_key", "old value").commit()
 
         try {
             val interrupted = transaction(
                 f,
-                afterApply = { throw IOException("simulate interruption after applying file") },
+                afterApply = { step -> if (step == 2) throw IOException("simulate interruption after apply") },
                 beforeRollback = { throw IOException("simulate interruption during rollback") }
             )
             assertThrows(IOException::class.java) {
-                interrupted.apply(f.stage, listOf(RestoreFileReplacement(stagedFile, target)), emptyList())
+                interrupted.apply(
+                    f.stage,
+                    listOf(RestoreFileReplacement(stagedFile, target)),
+                    listOf(RestorePreferenceReplacement(f.preferenceName, stagedPreferences))
+                )
             }
             assertEquals("replacement file", target.readText())
+            assertEquals("new value", preferences.getString("new_key", null))
 
             transaction(f).recoverPending()
 
             assertEquals("original file", target.readText())
+            assertEquals("old value", preferences.getString("old_key", null))
+            assertFalse(preferences.contains("new_key"))
         } finally {
+            preferences.edit().clear().commit()
             f.root.deleteRecursively()
         }
     }
