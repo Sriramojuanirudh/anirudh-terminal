@@ -140,7 +140,7 @@ internal class StorageBackupManager(private val context: Context) {
         val directory = File(context.applicationInfo.dataDir, "shared_prefs")
         return directory.listFiles()?.filter { file ->
             file.isFile && (
-                file.name.startsWith("terminal_learning_") ||
+                file.name.startsWith("terminal_learning_") && file.name.endsWith(".xml") ||
                 file.name == "terminal_learning.xml" ||
                 file.name.startsWith("terminal_assessment_") ||
                 file.name.startsWith("terminal_achievements_") ||
