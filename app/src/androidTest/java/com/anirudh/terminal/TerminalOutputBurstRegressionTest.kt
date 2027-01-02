@@ -1,6 +1,7 @@
 package com.anirudh.terminal
 
 import android.content.Context
+import android.os.SystemClock
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -23,6 +24,7 @@ class TerminalOutputBurstRegressionTest {
     @Test
     fun rapidOutputBurstPreservesBeginningAndEndOfTranscript() {
         val context = ApplicationProvider.getApplicationContext<Context>()
+        val shellReady = CountDownLatch(1)
         val outputReady = CountDownLatch(1)
         val processExited = CountDownLatch(1)
         val transcript = AtomicReference("")
@@ -32,6 +34,7 @@ class TerminalOutputBurstRegressionTest {
             override fun onTextChanged(changedSession: TerminalSession) {
                 val current = changedSession.getEmulator()?.getScreen()?.getTranscriptText().orEmpty()
                 transcript.set(current)
+                if (current.isNotBlank()) shellReady.countDown()
                 if (current.contains(finalMarker)) outputReady.countDown()
             }
 
@@ -75,9 +78,19 @@ class TerminalOutputBurstRegressionTest {
 
         try {
             assertTrue("Shell process did not start", session.getPid() > 0)
+            assertTrue(
+                "Interactive shell did not become ready; transcript=${transcript.get()}",
+                shellReady.await(15, TimeUnit.SECONDS)
+            )
+
+            // Disable echo so the submitted command cannot satisfy output checks.
+            val noEcho = "stty -echo\\n".toByteArray(StandardCharsets.UTF_8)
+            session.write(noEcho, 0, noEcho.size)
+            SystemClock.sleep(150)
+
             val command = buildString {
-                append("stty -echo; i=1; while [ \"\$i\" -le 80 ]; do printf 'ANIRUDH_BURST_%03d\\n' \"\$i\"; i=$((i + 1)); done")
-                append('\n')
+                append("i=1; while [ \"\\$i\" -le 80 ]; do printf 'ANIRUDH_BURST_%03d\\\\n' \"\\$i\"; i=$((i + 1)); done")
+                append('\\n')
             }
             val bytes = command.toByteArray(StandardCharsets.UTF_8)
             session.write(bytes, 0, bytes.size)
