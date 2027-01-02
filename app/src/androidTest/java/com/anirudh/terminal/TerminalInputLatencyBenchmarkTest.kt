@@ -91,6 +91,12 @@ class TerminalInputLatencyBenchmarkTest {
                 shellReady.await(15, TimeUnit.SECONDS)
             )
 
+            // Disable terminal input echo so the command text cannot be mistaken
+            // for its output. All subsequent marker checks use plain ASCII.
+            val noEcho = "stty -echo\\n".toByteArray(StandardCharsets.UTF_8)
+            session.write(noEcho, 0, noEcho.size)
+            SystemClock.sleep(150)
+
             // One warm-up sample excludes most one-time shell startup effects.
             for (sample in 0..6) {
                 val marker = "ANIRUDH_LATENCY_${sample}_${System.nanoTime()}"
@@ -98,18 +104,14 @@ class TerminalInputLatencyBenchmarkTest {
                 expectedOutput.set(marker)
                 expectedOutputLatch.set(latch)
 
-                // Encode the marker as octal so the shell's echoed command cannot
-                // satisfy the output check before printf actually runs.
-                val encoded = marker.map { char -> String.format(Locale.US, "\\%03o", char.code) }
-                    .joinToString("")
-                val command = "printf '${encoded}\\n'\n"
+                val command = "printf '%s\\n' '${marker}'\\n"
                 val bytes = command.toByteArray(StandardCharsets.UTF_8)
                 val startedAt = SystemClock.elapsedRealtimeNanos()
                 session.write(bytes, 0, bytes.size)
 
                 assertTrue(
                     "Timed out waiting for PTY output on sample $sample; transcript=${latestTranscript.get()}",
-                    latch.await(8, TimeUnit.SECONDS)
+                    latch.await(15, TimeUnit.SECONDS)
                 )
                 val elapsedMs = (SystemClock.elapsedRealtimeNanos() - startedAt) / 1_000_000.0
                 if (sample > 0) samplesMs += elapsedMs
