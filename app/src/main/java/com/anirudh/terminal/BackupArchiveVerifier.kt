@@ -104,11 +104,17 @@ internal object BackupArchiveVerifier {
             ) {
                 throw IOException("Backup integrity check failed: $path")
             }
+            if (stagingRoot != null && expected.executable) {
+                val staged = stagedFile(stagingRoot, path)
+                if (!staged.setExecutable(true, true)) {
+                    throw IOException("Could not restore executable permission: $path")
+                }
+            }
         }
         return BackupArchiveVerification(actualFiles.size, totalBytes)
     }
 
-    private data class ExpectedFile(val sizeBytes: Long, val sha256: String)
+    private data class ExpectedFile(val sizeBytes: Long, val sha256: String, val executable: Boolean)
 
     /**
      * Strictly parses the manifest. JSONObject silently accepts duplicate keys and
@@ -207,6 +213,7 @@ internal object BackupArchiveVerifier {
         var path: String? = null
         var sizeBytes: Long? = null
         var sha256: String? = null
+        var executable = false
 
         while (reader.hasNext()) {
             val name = reader.nextName()
@@ -217,12 +224,18 @@ internal object BackupArchiveVerifier {
                     sizeBytes = readInteger(reader, "file size")
                 }
                 "sha256" -> sha256 = readString(reader, "file digest")
+                "executable" -> {
+                    requireToken(reader, JsonToken.BOOLEAN, "executable flag")
+                    executable = reader.nextBoolean()
+                }
                 else -> throw IOException("Backup manifest contains an unexpected file field.")
             }
         }
         reader.endObject()
 
-        if (fields != setOf("path", "sizeBytes", "sha256")) {
+        val legacyFields = setOf("path", "sizeBytes", "sha256")
+        val currentFields = legacyFields + "executable"
+        if (fields != legacyFields && fields != currentFields) {
             throw IOException("Backup manifest file record is incomplete.")
         }
         val safePath = path ?: throw IOException("Backup manifest file path is missing.")
@@ -234,7 +247,7 @@ internal object BackupArchiveVerifier {
         if (!digest.matches(Regex("[0-9a-fA-F]{64}"))) {
             throw IOException("Invalid SHA-256 value in backup manifest.")
         }
-        return safePath to ExpectedFile(size, digest)
+        return safePath to ExpectedFile(size, digest, executable)
     }
 
     private fun readString(reader: JsonReader, label: String): String {
