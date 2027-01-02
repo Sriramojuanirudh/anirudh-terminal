@@ -35,7 +35,7 @@ class WeeklyCheckpointEngineTest {
     }
 
     @Test
-    fun fewerThanFiveCompletedModulesRemainLockedAtTheUiLayer() {
+    fun returnsAllEligibleModulesWhenFewerThanFiveAreCompleted() {
         val selected = WeeklyCheckpointEngine.selectModuleIds(
             completedModuleIds = setOf("01", "02", "03"),
             availableModuleIds = modules,
