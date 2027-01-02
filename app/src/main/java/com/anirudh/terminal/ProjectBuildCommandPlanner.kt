@@ -19,6 +19,7 @@ internal data class ProjectBuildCommandPlan(
     val arguments: List<String>,
     val workingDirectory: String,
     val mayResolveNetworkDependencies: Boolean,
+    val projectCodeMayAccessNetwork: Boolean,
     val runsProjectDefinedCode: Boolean,
     val requiresExplicitApproval: Boolean = true,
     val explanation: String
@@ -73,6 +74,7 @@ internal object ProjectBuildCommandPlanner {
             arguments = args,
             workingDirectory = "",
             mayResolveNetworkDependencies = true,
+            projectCodeMayAccessNetwork = true,
             runsProjectDefinedCode = true,
             explanation = "Uses the repository Gradle wrapper and may download declared dependencies. Review build scripts and dependency repositories first."
         )
@@ -85,12 +87,9 @@ internal object ProjectBuildCommandPlanner {
         if ("package.json" !in files) return null
         // npm scripts are arbitrary project code. The planner labels this explicitly;
         // it never installs packages and never selects a script without user review.
-        val lockfile = when {
-            "package-lock.json" in files -> "package-lock.json"
-            "pnpm-lock.yaml" in files -> "pnpm-lock.yaml"
-            "yarn.lock" in files -> "yarn.lock"
-            else -> null
-        }
+        val lockfiles = listOf("package-lock.json", "pnpm-lock.yaml", "yarn.lock").filter { it in files }
+        if (lockfiles.size > 1) return null
+        val lockfile = lockfiles.singleOrNull()
         val manager = when (lockfile) {
             "pnpm-lock.yaml" -> "pnpm"
             "yarn.lock" -> "yarn"
@@ -107,6 +106,7 @@ internal object ProjectBuildCommandPlanner {
             arguments = args,
             workingDirectory = "",
             mayResolveNetworkDependencies = false,
+            projectCodeMayAccessNetwork = true,
             runsProjectDefinedCode = true,
             explanation = "Runs a package.json script, which is project-defined code. Inspect the exact script before approving. No install command is included."
         )
@@ -128,6 +128,7 @@ internal object ProjectBuildCommandPlanner {
             arguments = args,
             workingDirectory = "",
             mayResolveNetworkDependencies = false,
+            projectCodeMayAccessNetwork = true,
             runsProjectDefinedCode = true,
             explanation = "Runs pytest using an already-installed Python environment. No packages are installed; tests are project code and require review."
         )
