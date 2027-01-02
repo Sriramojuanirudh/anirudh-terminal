@@ -171,6 +171,12 @@ private fun TerminalHome(profile: LocalUserProfile, model: TermuxTerminalViewMod
         WorkManager.getInstance(context).enqueueUniquePeriodicWork(
             WeeklyQualityCheckWorker.UNIQUE_WORK_NAME, ExistingPeriodicWorkPolicy.KEEP, request
         )
+        val learningReview = PeriodicWorkRequestBuilder<WeeklyLearningReviewWorker>(7, TimeUnit.DAYS)
+            .setInitialDelay(7, TimeUnit.DAYS)
+            .build()
+        WorkManager.getInstance(context).enqueueUniquePeriodicWork(
+            WeeklyLearningReviewWorker.UNIQUE_WORK_NAME, ExistingPeriodicWorkPolicy.KEEP, learningReview
+        )
     }
     val enableNotifications = {
         if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
