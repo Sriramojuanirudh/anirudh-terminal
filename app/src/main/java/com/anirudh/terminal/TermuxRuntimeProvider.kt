@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.PackageInfo
 import android.os.Build
+import java.security.MessageDigest
 
 /**
  * Optional trusted-runtime adapter for the official Termux app.
@@ -60,10 +61,12 @@ internal class TermuxRuntimeProvider : ProjectRuntimeProvider {
      */
     fun createApprovedCommandIntent(
         request: TermuxCommandRequest,
-        explicitlyApproved: Boolean
+        approval: TermuxCommandApproval
     ): Intent {
-        require(explicitlyApproved) { "Explicit per-command approval is required." }
         request.validate()
+        require(approval.requestFingerprint == request.fingerprint()) {
+            "Approval does not match this exact command request."
+        }
         return Intent(ACTION_RUN_COMMAND).apply {
             setPackage(PACKAGE_NAME)
             putExtra(EXTRA_COMMAND_PATH, request.commandPath)
@@ -109,12 +112,34 @@ internal data class TermuxCommandRequest(
             "Command path traversal is not allowed."
         }
         require(arguments.none { it.contains('\u0000') }) { "Command arguments contain an invalid NUL character." }
-        require(workingDirectory.startsWith('/')) { "Working directory must be an absolute Termux-home path." }
+        require(workingDirectory.startsWith("/data/data/com.termux/files/home/") ||
+            workingDirectory.startsWith("/data/user/0/com.termux/files/home/")) {
+            "Working directory must remain inside Termux home."
+        }
         require(workingDirectory.split('/').none { it == ".." || it == "." }) {
             "Working directory traversal is not allowed."
         }
         require(stdin == null || !stdin.contains('\u0000')) { "Standard input contains an invalid NUL character." }
     }
+}
+
+internal data class TermuxCommandApproval internal constructor(val requestFingerprint: String) {
+    companion object {
+        /** Create this only from the explicit command-review confirmation action. */
+        fun approve(request: TermuxCommandRequest): TermuxCommandApproval {
+            request.validate()
+            return TermuxCommandApproval(request.fingerprint())
+        }
+    }
+}
+
+private fun TermuxCommandRequest.fingerprint(): String {
+    val fields = listOf(commandPath, arguments.size.toString()) + arguments +
+        listOf(workingDirectory, stdin.orEmpty(), background.toString())
+    val canonical = fields.joinToString("") { "${it.length}:$it" }
+    return MessageDigest.getInstance("SHA-256")
+        .digest(canonical.toByteArray(Charsets.UTF_8))
+        .joinToString("") { "%02x".format(it) }
 }
 
 private fun PackageInfo.longVersionCodeCompat(): String =
