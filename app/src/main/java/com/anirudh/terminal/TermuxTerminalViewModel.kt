@@ -58,11 +58,14 @@ internal class TermuxTerminalViewModel(application: Application) : AndroidViewMo
     @Volatile private var session: TerminalSession? = null
     private var terminalView: TerminalView? = null
     @Volatile private var shuttingDown = false
+    @Volatile private var restoreInProgress = false
+    @Volatile private var restoreGeneration = 0L
+    @Volatile private var restartAfterRestore = false
     @Volatile private var terminalVisible = true
     private val refreshGate = TerminalRefreshGate()
     private val terminalFrameCallback = Choreographer.FrameCallback {
         refreshGate.onFrame()
-        if (!shuttingDown && terminalVisible) terminalView?.onScreenUpdated()
+        if (!shuttingDown && !restoreInProgress && terminalVisible) terminalView?.onScreenUpdated()
     }
     private val connectedNotified = AtomicBoolean(false)
     private val recoveryGuard = TerminalSessionRecoveryGuard()
@@ -78,7 +81,7 @@ internal class TermuxTerminalViewModel(application: Application) : AndroidViewMo
      * one TerminalView refresh per frame so bursts do not queue redundant redraws.
      */
     private fun scheduleTerminalRefresh() {
-        if (!terminalVisible || shuttingDown || !refreshGate.trySchedule()) return
+        if (!terminalVisible || shuttingDown || restoreInProgress || !refreshGate.trySchedule()) return
         val requestFrame = {
             if (shuttingDown) {
                 refreshGate.cancel()
@@ -98,7 +101,7 @@ internal class TermuxTerminalViewModel(application: Application) : AndroidViewMo
             if (changedSession.getPid() > 0 && connectedNotified.compareAndSet(false, true)) {
                 // Publish the one-time connection state change on main, not every output chunk.
                 mainHandler.post {
-                    if (!shuttingDown && recoveryGuard.isCurrentSession(session, changedSession)) {
+                    if (!shuttingDown && !restoreInProgress && recoveryGuard.isCurrentSession(session, changedSession)) {
                         status = "CONNECTED"
                     }
                 }
@@ -109,7 +112,7 @@ internal class TermuxTerminalViewModel(application: Application) : AndroidViewMo
         override fun onTitleChanged(changedSession: TerminalSession) {
             val newTitle = changedSession.getTitle() ?: "ANIRUDH TERMINAL"
             mainHandler.post {
-                if (!shuttingDown && recoveryGuard.isCurrentSession(session, changedSession)) {
+                if (!shuttingDown && !restoreInProgress && recoveryGuard.isCurrentSession(session, changedSession)) {
                     title = newTitle
                 }
             }
@@ -131,7 +134,7 @@ internal class TermuxTerminalViewModel(application: Application) : AndroidViewMo
         }
         override fun onPasteTextFromClipboard(session: TerminalSession) {
             mainHandler.post {
-                if (shuttingDown || !recoveryGuard.isCurrentSession(this@TermuxTerminalViewModel.session, session)) return@post
+                if (shuttingDown || restoreInProgress || !recoveryGuard.isCurrentSession(this@TermuxTerminalViewModel.session, session)) return@post
                 val clip = clipboard.primaryClip ?: return@post
                 if (clip.itemCount < 1) return@post
                 val bytes = clip.getItemAt(0).coerceToText(application).toString()
@@ -148,7 +151,7 @@ internal class TermuxTerminalViewModel(application: Application) : AndroidViewMo
             }
         }
         override fun onTerminalCursorStateChange(state: Boolean) {
-            mainHandler.post { terminalView?.setTerminalCursorBlinkerState(state, true) }
+            mainHandler.post { if (!restoreInProgress) terminalView?.setTerminalCursorBlinkerState(state, true) }
         }
         override fun getTerminalCursorStyle(): Int? = null
         override fun logError(tag: String, message: String) { Log.e(tag, message) }
@@ -192,7 +195,7 @@ internal class TermuxTerminalViewModel(application: Application) : AndroidViewMo
         override fun onCodePoint(codePoint: Int, ctrlDown: Boolean, session: TerminalSession): Boolean = false
         override fun onEmulatorSet() {
             mainHandler.post {
-                if (!shuttingDown) {
+                if (!shuttingDown && !restoreInProgress) {
                     status = "CONNECTED"
                     terminalView?.setTerminalCursorBlinkerRate(600)
                     terminalView?.setTerminalCursorBlinkerState(true, true)
@@ -219,7 +222,7 @@ internal class TermuxTerminalViewModel(application: Application) : AndroidViewMo
      * repeated taps or lifecycle callbacks from creating overlapping sessions.
      */
     fun restartSession() {
-        if (shuttingDown) return
+        if (shuttingDown || restoreInProgress) return
         val activeSession = session
         if (activeSession != null && activeSession.getPid() > 0 && activeSession.isRunning()) return
         session = null
@@ -227,7 +230,8 @@ internal class TermuxTerminalViewModel(application: Application) : AndroidViewMo
     }
 
     private fun startSession() {
-        if (shuttingDown || !recoveryGuard.tryBeginStart()) return
+        if (shuttingDown || restoreInProgress || !recoveryGuard.tryBeginStart()) return
+        val startGeneration = restoreGeneration
         status = "STARTING"
         connectedNotified.set(false)
         viewModelScope.launch(Dispatchers.IO) {
@@ -246,7 +250,7 @@ internal class TermuxTerminalViewModel(application: Application) : AndroidViewMo
                     sessionClient
                 )
                 withContext(NonCancellable + Dispatchers.Main.immediate) {
-                    if (shuttingDown) {
+                    if (shuttingDown || restoreInProgress || startGeneration != restoreGeneration) {
                         if (newSession.getPid() > 0 && newSession.isRunning()) newSession.finishIfRunning()
                     } else if (newSession.getPid() > 0 && newSession.isRunning()) {
                         session = newSession
@@ -261,12 +265,39 @@ internal class TermuxTerminalViewModel(application: Application) : AndroidViewMo
             } catch (error: Exception) {
                 Log.e("AnirudhTerminal", "Terminal startup failed", error)
                 withContext(NonCancellable + Dispatchers.Main.immediate) {
-                    if (!shuttingDown) status = "START FAILED"
+                    if (!shuttingDown && !restoreInProgress && startGeneration == restoreGeneration) status = "START FAILED"
                 }
             } finally {
                 recoveryGuard.finishStart()
+                if (restartAfterRestore && !shuttingDown && !restoreInProgress) {
+                    restartAfterRestore = false
+                    mainHandler.post { restartSession() }
+                }
             }
         }
+    }
+
+    fun beginRestore() {
+        if (shuttingDown) return
+        restoreInProgress = true
+        restoreGeneration++
+        terminalVisible = false
+        val activeSession = session
+        session = null
+        status = "RESTORE IN PROGRESS"
+        if (activeSession != null && activeSession.getPid() > 0 && activeSession.isRunning()) {
+            activeSession.finishIfRunning()
+        }
+    }
+
+    fun finishRestore() {
+        if (shuttingDown) return
+        fontSize = preferences.getInt("font_size", DEFAULT_TERMINAL_FONT_SIZE)
+            .coerceIn(MIN_TERMINAL_FONT_SIZE, MAX_TERMINAL_FONT_SIZE)
+        terminalView?.setTextSize(fontSize)
+        restoreInProgress = false
+        restartAfterRestore = true
+        restartSession()
     }
 
     fun increaseFontSize() = updateFontSize(fontSize + 1)
