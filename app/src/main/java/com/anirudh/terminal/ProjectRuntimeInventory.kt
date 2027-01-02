@@ -41,7 +41,6 @@ internal object ProjectRuntimeInventory {
                 File(directory, tool.commandName)
                     .takeIf(isExecutable)
                     ?.absoluteFile
-                    ?.normalize()
                     ?.path
             }
             ProjectRuntimeAvailability(tool, match)
