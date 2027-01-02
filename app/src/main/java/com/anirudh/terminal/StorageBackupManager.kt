@@ -7,6 +7,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.IOException
+import java.io.InputStream
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -34,6 +35,12 @@ internal class StorageBackupManager(private val context: Context) {
     fun folderName(): String? {
         val uri = selectedFolderUri() ?: return null
         return DocumentFile.fromTreeUri(context, uri)?.name
+    }
+
+    fun verifyBackup(uri: Uri): BackupArchiveVerification {
+        val input = context.contentResolver.openInputStream(uri)
+            ?: throw IOException("Could not open the selected backup.")
+        return input.use(BackupArchiveVerifier::verify)
     }
 
     fun createBackup(): String {
