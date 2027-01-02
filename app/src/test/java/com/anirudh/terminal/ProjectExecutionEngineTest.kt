@@ -82,6 +82,15 @@ class ProjectExecutionEngineTest {
         assertEquals(ProjectExecutionStatus.REJECTED, result.status)
     }
 
+    @Test fun rejectsApprovalWhoseNetworkPolicyWasChanged() = runBlocking {
+        val f = fixture()
+        val approval = ProjectExecutionApproval.approve(f.plan, f.project, f.executable, false)
+        val altered = approval.copy(networkPolicy = ProjectNetworkPolicy.ALLOW)
+        val result = ProjectExecutionEngine(f.root, FakeSandbox())
+            .execute(f.project, f.plan, f.executable, altered)
+        assertEquals(ProjectExecutionStatus.REJECTED, result.status)
+    }
+
     @Test fun rejectsApprovalReusedForAnotherProject() = runBlocking {
         val f = fixture()
         val secondProject = File(f.root, "second").apply { mkdirs() }
