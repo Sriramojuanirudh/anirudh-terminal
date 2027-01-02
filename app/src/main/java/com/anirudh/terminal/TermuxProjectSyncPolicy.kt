@@ -86,8 +86,8 @@ internal object TermuxProjectSyncPolicy {
                 when (action) {
                     ProjectSyncAction.IMPORT_FROM_TERMUX -> "Only the Termux copy changed; import it after rechecking the destination."
                     ProjectSyncAction.EXPORT_TO_TERMUX -> "Only the app copy changed; export it after rechecking the destination."
-                    ProjectSyncAction.DELETE_LOCAL -> "Only the Termux copy was deleted; review deletion of the app copy."
-                    ProjectSyncAction.DELETE_TERMUX -> "Only the app copy was deleted; review deletion of the Termux copy."
+                    ProjectSyncAction.DELETE_LOCAL -> "The app copy was deleted while Termux still matches the base; review deleting the Termux copy."
+                    ProjectSyncAction.DELETE_TERMUX -> "The Termux copy was deleted while the app still matches the base; review deleting the app copy."
                     ProjectSyncAction.CONFLICT -> "Both copies changed, or a deletion conflicts with an edit. Never overwrite automatically."
                     ProjectSyncAction.NO_CHANGE -> "Both copies match."
                 }
