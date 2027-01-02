@@ -132,10 +132,11 @@ class BackupArchiveVerifierTest {
     @Test
     fun rejectsDuplicateFileRecordKeys() {
         val valid = createManifest("Projects/readme.txt", "abc")
-        val duplicate = valid.replace(
-            "\"path\":\"Projects/readme.txt\"",
+        val duplicate = Regex("\"path\"\\s*:\\s*\"Projects/readme\\.txt\"").replaceFirst(
+            valid,
             "\"path\":\"Projects/readme.txt\",\"path\":\"Projects/readme.txt\""
         )
+        assertTrue("Duplicate-key fixture must actually contain two path fields.", duplicate != valid)
         assertThrows(IOException::class.java) {
             BackupArchiveVerifier.verify(ByteArrayInputStream(
                 createArchive("Projects/readme.txt", "abc", manifestOverride = duplicate)
