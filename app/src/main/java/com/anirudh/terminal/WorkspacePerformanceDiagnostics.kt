@@ -3,6 +3,7 @@ package com.anirudh.terminal
 import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.os.SystemClock
+import android.os.Debug
 import android.util.Log
 import java.util.Locale
 
@@ -46,9 +47,13 @@ internal object WorkspacePerformanceDiagnostics {
         } ?: return
 
         val elapsedText = String.format(Locale.US, "%.2f", result.third)
+        val pssKb = Debug.getPss()
+        val runtime = Runtime.getRuntime()
+        val javaHeapUsedKb = (runtime.totalMemory() - runtime.freeMemory()) / 1024L
         Log.i(
             TAG,
-            "Workspace ${label(result.first)} -> ${label(result.second)} first-frame=${elapsedText}ms"
+            "Workspace ${label(result.first)} -> ${label(result.second)} " +
+                "first-frame=${elapsedText}ms pss=${pssKb}KB javaHeap=${javaHeapUsedKb}KB"
         )
     }
 
