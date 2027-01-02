@@ -174,6 +174,7 @@ internal class StorageBackupManager(private val context: Context) {
             .put("path", archivePath)
             .put("sizeBytes", integrity.sizeBytes)
             .put("sha256", integrity.sha256)
+            .put("executable", file.canExecute())
     }
 
     private companion object {
