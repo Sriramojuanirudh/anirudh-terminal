@@ -39,7 +39,7 @@ class AnirudhTerminalApplication : Application() {
         if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
             register()
         } else {
-            android.os.Handler(android.os.Looper.getMainLooper()).post(register)
+            android.os.Handler(android.os.Looper.getMainLooper()).post { register() }
         }
     }
 
