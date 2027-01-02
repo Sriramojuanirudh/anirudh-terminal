@@ -83,14 +83,19 @@ internal class BackupRestoreTransaction(
                 if (!it.mkdirs() && !it.isDirectory) throw IOException("Could not prepare restore transaction storage.")
             }
 
+            val backupFileBudget = CopyBudget()
+            val preparedFileBudget = CopyBudget()
+            val backupPreferenceBudget = CopyBudget()
+            val preparedPreferenceBudget = CopyBudget()
+
             val journalFiles = files.mapIndexed { index, operation ->
                 val target = resolveFileTarget(operation.relativeTarget)
                 val hadOriginal = target.exists()
                 if (hadOriginal) {
-                    copyNode(target, File(backupFiles, index.toString()), CopyBudget(), MAX_COPY_BYTES)
+                    copyNode(target, File(backupFiles, index.toString()), backupFileBudget, MAX_COPY_BYTES)
                 }
                 operation.source?.let { source ->
-                    copyNode(source, File(preparedFiles, index.toString()), CopyBudget(), MAX_COPY_BYTES)
+                    copyNode(source, File(preparedFiles, index.toString()), preparedFileBudget, MAX_COPY_BYTES)
                 }
                 JournalFile(operation.relativeTarget, hadOriginal)
             }
@@ -100,10 +105,10 @@ internal class BackupRestoreTransaction(
                 flushPreference(operation.name)
                 val hadOriginal = target.exists()
                 if (hadOriginal) {
-                    copyNode(target, File(backupPreferences, "$index.xml"), CopyBudget(), MAX_PREFERENCE_BYTES)
+                    copyNode(target, File(backupPreferences, "$index.xml"), backupPreferenceBudget, MAX_PREFERENCE_TOTAL_BYTES)
                 }
                 operation.source?.let { source ->
-                    copyNode(source, File(preparedPreferences, "$index.xml"), CopyBudget(), MAX_PREFERENCE_BYTES)
+                    copyNode(source, File(preparedPreferences, "$index.xml"), preparedPreferenceBudget, MAX_PREFERENCE_TOTAL_BYTES)
                 }
                 JournalPreference(operation.name, hadOriginal)
             }
@@ -335,6 +340,14 @@ internal class BackupRestoreTransaction(
                 add(JournalFile(relative, item.getBoolean("hadOriginal")))
             }
         }
+        val filePaths = files.map { resolveFileTarget(it.relativeTarget).toPath() }
+        for (i in filePaths.indices) {
+            for (j in i + 1 until filePaths.size) {
+                if (filePaths[i].startsWith(filePaths[j]) || filePaths[j].startsWith(filePaths[i])) {
+                    throw IOException("Restore journal contains overlapping file targets.")
+                }
+            }
+        }
         val preferences = buildList {
             val seen = hashSetOf<String>()
             for (index in 0 until preferencesArray.length()) {
@@ -356,6 +369,12 @@ internal class BackupRestoreTransaction(
         ) {
             throw IOException("Restore journal contains an unsafe target path.")
         }
+        val allowed = relative == "projects" || relative.startsWith("projects/") ||
+            relative == ".mkshrc" ||
+            relative == "bin" || relative.startsWith("bin/") ||
+            relative == ".config" || relative.startsWith(".config/") ||
+            relative == ".local" || relative.startsWith(".local/")
+        if (!allowed) throw IOException("Restore target is outside the supported project and terminal scope.")
         resolveFileTarget(relative)
     }
 
@@ -498,6 +517,6 @@ internal class BackupRestoreTransaction(
         const val MAX_OPERATIONS = 100
         const val MAX_COPY_ENTRIES = 10_000
         const val MAX_COPY_BYTES = 1024L * 1024L * 1024L
-        const val MAX_PREFERENCE_BYTES = 2L * 1024L * 1024L
+        const val MAX_PREFERENCE_TOTAL_BYTES = 16L * 1024L * 1024L
     }
 }
