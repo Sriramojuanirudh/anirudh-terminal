@@ -79,6 +79,28 @@ class BackupRestoreTransactionTest {
     }
 
     @Test
+    fun appliesStagedXmlToRemappedProfilePreferenceName() {
+        val f = fixture()
+        val mappedPreferenceName = "terminal_learning_active_profile_test"
+        val preferences = context.getSharedPreferences(mappedPreferenceName, Context.MODE_PRIVATE)
+        preferences.edit().clear().commit()
+        val stagedXml = File(f.stage, "terminal_learning_backup_profile_test.xml").apply {
+            writeText("""<map><string name="completed_lessons">01,02</string></map>""")
+        }
+        try {
+            transaction(f).apply(
+                f.stage,
+                emptyList(),
+                listOf(RestorePreferenceReplacement(mappedPreferenceName, stagedXml))
+            )
+            assertEquals("01,02", preferences.getString("completed_lessons", null))
+        } finally {
+            preferences.edit().clear().commit()
+            f.root.deleteRecursively()
+        }
+    }
+
+    @Test
     fun deletesTargetWhenReplacementSourceIsNull() {
         val f = fixture()
         val target = File(f.targetRoot, "projects/remove.txt")
