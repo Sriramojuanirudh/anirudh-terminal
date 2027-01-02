@@ -25,7 +25,7 @@ internal data class ProjectBuildCommandPlan(
 ) {
     init {
         require(executableCandidates.isNotEmpty())
-        require(executableCandidates.all { it.isNotBlank() && '/' !in it && '\\' !in it })
+        require(executableCandidates.all { it.isNotBlank() && (it == "./gradlew" || ('/' !in it && '\\' !in it)) })
         require(arguments.isNotEmpty())
         require(arguments.none { it.contains('\u0000') })
         require(workingDirectory.isSafeRelativeDirectory())
