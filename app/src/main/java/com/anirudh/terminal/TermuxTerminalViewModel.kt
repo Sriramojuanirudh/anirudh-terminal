@@ -61,6 +61,7 @@ internal class TermuxTerminalViewModel(application: Application) : AndroidViewMo
     @Volatile private var restoreInProgress = false
     @Volatile private var restoreGeneration = 0L
     @Volatile private var restartAfterRestore = false
+    @Volatile private var sessionBeingStoppedForRestore: TerminalSession? = null
     @Volatile private var terminalVisible = true
     private val refreshGate = TerminalRefreshGate()
     private val terminalFrameCallback = Choreographer.FrameCallback {
@@ -97,7 +98,7 @@ internal class TermuxTerminalViewModel(application: Application) : AndroidViewMo
 
     private val sessionClient = object : TerminalSessionClient {
         override fun onTextChanged(changedSession: TerminalSession) {
-            if (shuttingDown || !recoveryGuard.isCurrentSession(session, changedSession)) return
+            if (shuttingDown || restoreInProgress || !recoveryGuard.isCurrentSession(session, changedSession)) return
             if (changedSession.getPid() > 0 && connectedNotified.compareAndSet(false, true)) {
                 // Publish the one-time connection state change on main, not every output chunk.
                 mainHandler.post {
@@ -119,7 +120,7 @@ internal class TermuxTerminalViewModel(application: Application) : AndroidViewMo
         }
         override fun onSessionFinished(finishedSession: TerminalSession) {
             mainHandler.post {
-                if (!shuttingDown && recoveryGuard.isCurrentSession(session, finishedSession)) {
+                if (!shuttingDown && !restoreInProgress && recoveryGuard.isCurrentSession(session, finishedSession)) {
                     session = null
                     status = "EXITED"
                 }
@@ -127,7 +128,7 @@ internal class TermuxTerminalViewModel(application: Application) : AndroidViewMo
         }
         override fun onCopyTextToClipboard(session: TerminalSession, text: String) {
             mainHandler.post {
-                if (!shuttingDown && recoveryGuard.isCurrentSession(this@TermuxTerminalViewModel.session, session)) {
+                if (!shuttingDown && !restoreInProgress && recoveryGuard.isCurrentSession(this@TermuxTerminalViewModel.session, session)) {
                     clipboard.setPrimaryClip(ClipData.newPlainText("Terminal", text))
                 }
             }
@@ -145,13 +146,13 @@ internal class TermuxTerminalViewModel(application: Application) : AndroidViewMo
         override fun onBell(session: TerminalSession) = Unit
         override fun onColorsChanged(changedSession: TerminalSession) {
             mainHandler.post {
-                if (!shuttingDown && recoveryGuard.isCurrentSession(session, changedSession)) {
+                if (!shuttingDown && !restoreInProgress && recoveryGuard.isCurrentSession(session, changedSession)) {
                     scheduleTerminalRefresh()
                 }
             }
         }
         override fun onTerminalCursorStateChange(state: Boolean) {
-            mainHandler.post { if (!restoreInProgress) terminalView?.setTerminalCursorBlinkerState(state, true) }
+            mainHandler.post { if (!shuttingDown && !restoreInProgress) terminalView?.setTerminalCursorBlinkerState(state, true) }
         }
         override fun getTerminalCursorStyle(): Int? = null
         override fun logError(tag: String, message: String) { Log.e(tag, message) }
@@ -284,10 +285,27 @@ internal class TermuxTerminalViewModel(application: Application) : AndroidViewMo
         terminalVisible = false
         val activeSession = session
         session = null
+        sessionBeingStoppedForRestore = activeSession
         status = "RESTORE IN PROGRESS"
         if (activeSession != null && activeSession.getPid() > 0 && activeSession.isRunning()) {
             activeSession.finishIfRunning()
         }
+    }
+
+    fun awaitRestoreStop(timeoutMillis: Long = 5_000L): Boolean {
+        val stoppingSession = sessionBeingStoppedForRestore ?: return true
+        val deadline = System.currentTimeMillis() + timeoutMillis
+        while (stoppingSession.isRunning() && System.currentTimeMillis() < deadline) {
+            try {
+                Thread.sleep(50L)
+            } catch (_: InterruptedException) {
+                Thread.currentThread().interrupt()
+                return false
+            }
+        }
+        val stopped = !stoppingSession.isRunning()
+        if (stopped) sessionBeingStoppedForRestore = null
+        return stopped
     }
 
     fun finishRestore() {
@@ -295,6 +313,7 @@ internal class TermuxTerminalViewModel(application: Application) : AndroidViewMo
         fontSize = preferences.getInt("font_size", DEFAULT_TERMINAL_FONT_SIZE)
             .coerceIn(MIN_TERMINAL_FONT_SIZE, MAX_TERMINAL_FONT_SIZE)
         terminalView?.setTextSize(fontSize)
+        sessionBeingStoppedForRestore = null
         restoreInProgress = false
         restartAfterRestore = true
         restartSession()
@@ -305,6 +324,7 @@ internal class TermuxTerminalViewModel(application: Application) : AndroidViewMo
     fun resetFontSize() = updateFontSize(DEFAULT_TERMINAL_FONT_SIZE)
 
     private fun updateFontSize(requestedSize: Int) {
+        if (restoreInProgress) return
         val newSize = requestedSize.coerceIn(MIN_TERMINAL_FONT_SIZE, MAX_TERMINAL_FONT_SIZE)
         if (newSize == fontSize) return
         fontSize = newSize
@@ -331,6 +351,7 @@ internal class TermuxTerminalViewModel(application: Application) : AndroidViewMo
     }
 
     fun send(bytes: ByteArray) {
+        if (restoreInProgress || shuttingDown) return
         val activeSession = session ?: return
         if (activeSession.getPid() <= 0 || !activeSession.isRunning()) return
         activeSession.write(bytes, 0, bytes.size)
