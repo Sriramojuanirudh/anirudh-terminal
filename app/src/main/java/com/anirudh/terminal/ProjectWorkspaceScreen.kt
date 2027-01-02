@@ -57,6 +57,7 @@ internal fun ProjectWorkspaceScreen() {
     var entries by remember { mutableStateOf<List<WorkspaceEntry>>(emptyList()) }
     var projectsLoading by remember { mutableStateOf(false) }
     var entriesLoading by remember { mutableStateOf(false) }
+    var buildProfile by remember(selectedProject) { mutableStateOf<ProjectBuildProfile?>(null) }
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(refresh) {
@@ -135,6 +136,51 @@ internal fun ProjectWorkspaceScreen() {
             }
             Text(selectedProject + if (currentDirectory.isBlank()) "" else "/$currentDirectory",
                 color = Color.White, fontSize = 13.sp)
+            if (currentDirectory.isBlank() && editorPath == null) {
+                OutlinedButton(
+                    onClick = {
+                        val project = selectedProject ?: return@OutlinedButton
+                        scope.launch {
+                            status = "Analysing project files…"
+                            val result = withContext(Dispatchers.IO) {
+                                runCatching {
+                                    store.listEntries(project)
+                                        .filterNot { it.isDirectory }
+                                        .map { it.relativePath }
+                                }
+                            }
+                            result.onSuccess { buildProfile = ProjectBuildDetector.detect(it); status = "Project analysis complete." }
+                                .onFailure { status = it.message ?: "Project analysis failed." }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("ANALYSE PROJECT BUILD") }
+                buildProfile?.let { profile ->
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = WorkspacePanel),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Text(profile.title, color = WorkspaceGreen, fontSize = 13.sp)
+                            Text(
+                                if (profile.detectedFiles.isEmpty()) "No recognised manifest found."
+                                else "Detected: ${profile.detectedFiles.joinToString()}",
+                                color = WorkspaceMuted,
+                                fontSize = 10.sp
+                            )
+                            profile.suggestedNextSteps.forEach { step ->
+                                Text("• $step", color = Color.White, fontSize = 11.sp)
+                            }
+                            Text(
+                                "Read-only analysis. No commands, installs or project scripts were executed.",
+                                color = WorkspaceMuted,
+                                fontSize = 9.sp
+                            )
+                        }
+                    }
+                }
+            }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = newEntryName,
