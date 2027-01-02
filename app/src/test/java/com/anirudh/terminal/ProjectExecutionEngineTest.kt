@@ -102,7 +102,7 @@ class ProjectExecutionEngineTest {
         val outside = Files.createTempDirectory("outside-project").toFile()
         val executable = File(outside, "gradlew").apply { writeText("x"); setExecutable(true) }
         val result = ProjectExecutionEngine(f.root, FakeSandbox())
-            .execute(outside, f.plan, executable, ProjectExecutionApproval.approve(f.plan, executable, false))
+            .execute(outside, f.plan, executable, ProjectExecutionApproval.approve(f.plan, outside, executable, false))
         assertEquals(ProjectExecutionStatus.REJECTED, result.status)
     }
 
@@ -110,7 +110,7 @@ class ProjectExecutionEngineTest {
         val f = fixture()
         val outside = Files.createTempFile("fake-gradle", ".sh").toFile().apply { setExecutable(true) }
         val result = ProjectExecutionEngine(f.root, FakeSandbox())
-            .execute(f.project, f.plan, outside, ProjectExecutionApproval.approve(f.plan, outside, outside, false))
+            .execute(f.project, f.plan, outside, ProjectExecutionApproval.approve(f.plan, f.project, outside, false))
         assertEquals(ProjectExecutionStatus.REJECTED, result.status)
     }
 
