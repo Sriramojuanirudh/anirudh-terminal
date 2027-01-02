@@ -214,6 +214,42 @@ class BackupArchiveVerifierTest {
         }
     }
 
+    @Test
+    fun stagesExecutablePermissionFromManifest() {
+        val context = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
+        val stage = File(context.cacheDir, "backup-executable-stage-\${System.nanoTime()}")
+        val manifest = createManifest("Projects/tool.sh", "echo ready").replace(
+            "\"executable\":false",
+            "\"executable\":true"
+        )
+        val archive = createArchive("Projects/tool.sh", "echo ready", manifestOverride = manifest)
+
+        BackupArchiveVerifier.verifyAndStage(ByteArrayInputStream(archive), stage)
+
+        assertTrue(File(stage, "projects/tool.sh").canExecute())
+        stage.deleteRecursively()
+    }
+
+    @Test
+    fun acceptsOlderIntegrityManifestWithoutExecutableField() {
+        val manifest = createManifest("Projects/readme.txt", "safe", includeExecutable = false)
+        val archive = createArchive("Projects/readme.txt", "safe", manifestOverride = manifest)
+        val result = BackupArchiveVerifier.verify(ByteArrayInputStream(archive))
+        assertEquals(1, result.verifiedFiles)
+    }
+
+    @Test
+    fun rejectsNonBooleanExecutableMetadata() {
+        val manifest = createManifest("Projects/tool.sh", "echo ready").replace(
+            "\"executable\":false",
+            "\"executable\":\"true\""
+        )
+        val archive = createArchive("Projects/tool.sh", "echo ready", manifestOverride = manifest)
+        assertThrows(IOException::class.java) {
+            BackupArchiveVerifier.verify(ByteArrayInputStream(archive))
+        }
+    }
+
     private fun replaceZipEntry(source: ByteArray, oldPath: String, newPath: String): ByteArray {
         val output = ByteArrayOutputStream()
         java.util.zip.ZipInputStream(ByteArrayInputStream(source)).use { input ->
@@ -248,11 +284,20 @@ class BackupArchiveVerifierTest {
         return bytes.toByteArray()
     }
 
-    private fun createManifest(path: String, expectedContent: String): String {
+    private fun createManifest(
+        path: String,
+        expectedContent: String,
+        includeExecutable: Boolean = true
+    ): String {
         val expected = expectedContent.toByteArray()
         val digest = MessageDigest.getInstance("SHA-256")
             .digest(expected)
             .joinToString("") { "%02x".format(it.toInt() and 0xff) }
+        val fileRecord = JSONObject()
+            .put("path", path)
+            .put("sizeBytes", expected.size)
+            .put("sha256", digest)
+        if (includeExecutable) fileRecord.put("executable", false)
         return JSONObject()
             .put("product", "Anirudh Terminal")
             .put("backupVersion", 1)
@@ -261,12 +306,7 @@ class BackupArchiveVerifierTest {
                 .put("Projects")
                 .put("Terminal configuration")
                 .put("Learning progress and achievements"))
-            .put("files", JSONArray().put(
-                JSONObject()
-                    .put("path", path)
-                    .put("sizeBytes", expected.size)
-                    .put("sha256", digest)
-            ))
+            .put("files", JSONArray().put(fileRecord))
             .put("integrityAlgorithm", "SHA-256")
             .put("privacy", "Created locally.")
             .toString()
