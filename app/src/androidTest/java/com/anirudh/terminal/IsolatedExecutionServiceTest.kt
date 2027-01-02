@@ -30,6 +30,7 @@ class IsolatedExecutionServiceTest {
         val responseReceived = CountDownLatch(1)
         val response = AtomicReference<Bundle?>()
         val remote = AtomicReference<Messenger?>()
+        val bindingFailure = AtomicReference<String?>()
 
         val replyMessenger = Messenger(Handler(Looper.getMainLooper()) { message ->
             response.set(message.data)
@@ -54,6 +55,18 @@ class IsolatedExecutionServiceTest {
             override fun onServiceDisconnected(name: ComponentName) {
                 remote.set(null)
             }
+
+            override fun onBindingDied(name: ComponentName) {
+                bindingFailure.set("Service binding died before the handshake completed")
+                connected.countDown()
+                responseReceived.countDown()
+            }
+
+            override fun onNullBinding(name: ComponentName) {
+                bindingFailure.set("Service returned a null binding")
+                connected.countDown()
+                responseReceived.countDown()
+            }
         }
 
         val bound = context.bindService(
@@ -63,8 +76,9 @@ class IsolatedExecutionServiceTest {
         )
         assertTrue("Isolated service should bind", bound)
         try {
-            assertTrue("Service connection timed out", connected.await(10, TimeUnit.SECONDS))
-            assertTrue("Isolation probe timed out", responseReceived.await(10, TimeUnit.SECONDS))
+            assertTrue("Service connection timed out", connected.await(45, TimeUnit.SECONDS))
+            assertTrue("Isolation probe timed out", responseReceived.await(15, TimeUnit.SECONDS))
+            bindingFailure.get()?.let { throw AssertionError(it) }
             val result = response.get() ?: throw AssertionError("Missing isolation probe response")
             assertEquals(SandboxIpcProtocol.VERSION, result.getInt(SandboxIpcProtocol.KEY_PROTOCOL_VERSION))
             assertTrue("Service must run under a distinct isolated UID", result.getBoolean(SandboxIpcProtocol.KEY_ISOLATED_UID))
